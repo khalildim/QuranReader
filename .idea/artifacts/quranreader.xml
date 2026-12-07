@@ -1,0 +1,10 @@
+<component name="ArtifactManager">
+  <artifact type="javafx" name="quranreader">
+    <output-path>$PROJECT_DIR$/out/artifacts/quranreader</output-path>
+    <root id="root">
+      <element id="archive" name="quranreader.jar">
+        <element id="module-output" name="quranreader" />
+      </element>
+    </root>
+  </artifact>
+</component>
