@@ -1,0 +1,24 @@
+.root {
+    -fx-font-family: "Segoe UI", "Arial", sans-serif;
+    -fx-font-size: 14px;
+    -fx-background-color: #f5f7f5;
+    -fx-accent: #1c6b53;
+    -fx-focus-color: #1c6b53;
+}
+.library-panel { -fx-padding: 22; -fx-background-color: #edf2ee; }
+.player-panel { -fx-background-color: #fafbf8; }
+.section-heading { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #214b3c; }
+.eyebrow { -fx-font-size: 12px; -fx-text-fill: #5b7368; -fx-font-weight: bold; }
+.surah-title { -fx-font-size: 27px; -fx-font-weight: bold; -fx-text-fill: #183c2f; }
+.reciter-title { -fx-font-size: 17px; -fx-text-fill: #53675c; }
+.text-field { -fx-background-radius: 6; -fx-padding: 9 10; }
+.list-view { -fx-background-color: transparent; -fx-border-color: #d7e2d9; -fx-border-radius: 6; }
+.list-cell { -fx-background-color: #fafbf8; -fx-padding: 8 10; }
+.list-cell:filled:selected { -fx-background-color: #d2e7db; -fx-text-fill: #173c2c; }
+.list-cell:filled:hover { -fx-background-color: #e4eee6; }
+.button { -fx-padding: 10 16; -fx-background-radius: 7; -fx-cursor: hand; }
+.primary-button { -fx-background-color: #1c6b53; -fx-text-fill: white; -fx-font-weight: bold; }
+.primary-button:hover { -fx-background-color: #15533f; }
+.status { -fx-text-fill: #53675c; }
+.status:error, .notice { -fx-text-fill: #a03232; }
+.split-pane-divider { -fx-background-color: #d7e2d9; -fx-padding: 0 2; }

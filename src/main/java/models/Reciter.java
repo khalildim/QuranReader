@@ -1,10 +1,10 @@
 package models;
 
 public class Reciter {
-    public String id;
-    public String name;
-    public String basePath;
-    public String filePattern;
+    private final String id;
+    private final String name;
+    private final String basePath;
+    private final String filePattern;
 
     public Reciter(String id, String name, String basePath, String filePattern){
         this.id = id;

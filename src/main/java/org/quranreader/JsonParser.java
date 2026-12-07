@@ -1,50 +1,25 @@
 package org.quranreader;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
+import org.json.simple.parser.ParseException;
 
+/** Reads bundled data from the classpath, including when running from a JAR. */
+public final class JsonParser {
+    private JsonParser() { }
 
-
-public class JsonParser {
-    public String path;
-
-    public JsonParser(String path){
-        this.path = path;
-    }
-    public static String getJSONFromFile(String filename) {
-        String jsonText = "";
-        try {
-            BufferedReader bufferedReader =
-                    new BufferedReader(new FileReader(filename));
-
-            String line;
-            while ((line = bufferedReader.readLine()) != null) {
-                jsonText += line + "\n";
-            }
-
-            bufferedReader.close();
-
-        } catch (Exception e) {
-            e.printStackTrace();
+    public static JSONObject readResource(String resource) throws IOException {
+        var stream = JsonParser.class.getResourceAsStream(resource);
+        if (stream == null) throw new IOException("Missing application resource: " + resource);
+        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            Object value = new JSONParser().parse(reader);
+            if (value instanceof JSONObject object) return object;
+            throw new IOException("Expected a JSON object in " + resource);
+        } catch (ParseException e) {
+            throw new IOException("Invalid JSON in " + resource, e);
         }
-
-        return jsonText;
-    }
-    public JSONObject getData(){
-        String strJson = getJSONFromFile(path);
-
-        System.out.println(strJson);
-        try {
-            JSONParser parser = new JSONParser();
-            JSONObject mainJson = (JSONObject) parser.parse(strJson);
-
-            return mainJson;
-        }
-        catch(Exception ex) {
-            ex.printStackTrace();
-        }
-        return null;
     }
 }

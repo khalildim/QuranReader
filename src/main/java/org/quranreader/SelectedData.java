@@ -1,113 +1,120 @@
 package org.quranreader;
 
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.scene.text.Text;
-import javafx.util.Duration;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 
-import java.util.Objects;
-import java.util.concurrent.TimeUnit;
-
-public class SelectedData {
-
-    private final BorderPane root;
-    private final Text surah;
-    private final Text reader;
+public final class SelectedData {
+    private final VBox root;
+    private final Label surah = new Label("Choose a surah");
+    private final Label reader = new Label("Choose a reciter");
+    private final Label notice = new Label();
+    private boolean updatingSlider;
 
     public SelectedData(SurahPlayer player) {
+        Label heading = new Label("NOW PLAYING");
+        heading.getStyleClass().add("eyebrow");
+        surah.getStyleClass().add("surah-title");
+        surah.setWrapText(true);
+        surah.setAlignment(Pos.CENTER);
+        reader.getStyleClass().add("reciter-title");
+        reader.setWrapText(true);
+        reader.setAlignment(Pos.CENTER);
 
-        root = new BorderPane();
-
-        VBox vbox = new VBox(10);
-        vbox.setAlignment(Pos.CENTER);
-        vbox.setPadding(new Insets(20));
-
-        HBox hbox = new HBox(10);
-        hbox.setAlignment(Pos.CENTER);
-        hbox.setPadding(new Insets(20));
-
-        surah = new Text();
-        surah.setFont(new Font(20));
-
-        reader = new Text();
-        reader.setFont(new Font(20));
+        Label ayah = new Label();
+        ayah.textProperty().bind(Bindings.createStringBinding(() -> {
+            AudioTrack track = player.trackProperty().get();
+            return track == null ? "" : track.ayah() == 0 ? "Opening track" : "Ayah " + track.ayah();
+        }, player.trackProperty()));
 
         Button play = new Button("Play");
+        play.setId("play");
+        play.getStyleClass().add("primary-button");
+        play.disableProperty().bind(player.canPlayProperty().not());
+        play.setOnAction(event -> player.play());
         Button pause = new Button("Pause");
-        Button previous = new Button("Previous Aya");
-        Button next = new Button("Next Aya");
+        pause.setId("pause");
+        pause.disableProperty().bind(player.stateProperty().isNotEqualTo(SurahPlayer.State.PLAYING));
+        pause.setOnAction(event -> player.pause());
+        Button previous = new Button("Previous ayah");
+        previous.setId("previous");
+        previous.disableProperty().bind(player.canPreviousProperty().not());
+        previous.setOnAction(event -> player.previousAyah());
+        Button next = new Button("Next ayah");
+        next.setId("next");
+        next.disableProperty().bind(player.canNextProperty().not());
+        next.setOnAction(event -> player.nextAyah());
+        FlowPane controls = new FlowPane(10, 10, previous, play, pause, next);
+        controls.setAlignment(Pos.CENTER);
 
-        previous.setOnAction(e -> {
-            if (player != null) {
-                player.previousAyah();
+        Slider progress = new Slider(0, 1, 0);
+        progress.setId("progress");
+        progress.setAccessibleText("Playback position");
+        progress.disableProperty().bind(player.durationProperty().lessThanOrEqualTo(0)
+                .or(player.stateProperty().isNotEqualTo(SurahPlayer.State.PLAYING)
+                        .and(player.stateProperty().isNotEqualTo(SurahPlayer.State.PAUSED))));
+        progress.maxProperty().bind(Bindings.max(1, player.durationProperty()));
+        player.positionProperty().addListener((obs, oldPosition, newPosition) -> {
+            if (!progress.isValueChanging() && !progress.isPressed()) {
+                updatingSlider = true;
+                progress.setValue(newPosition.doubleValue());
+                updatingSlider = false;
             }
         });
-
-        next.setOnAction(e -> {
-            if (player != null) {
-                player.nextAyah();
+        // Mouse clicks, drag release and keyboard seeking all work without seeking on time updates.
+        progress.setOnMouseReleased(event -> player.seek(progress.getValue()));
+        progress.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+            if (!changing && !updatingSlider) player.seek(progress.getValue());
+        });
+        progress.setOnKeyReleased(event -> {
+            switch (event.getCode()) {
+                case LEFT, RIGHT, HOME, END, PAGE_UP, PAGE_DOWN -> player.seek(progress.getValue());
+                default -> { }
             }
         });
-        System.out.println(Boolean.parseBoolean(surah.getText()));
-        play.setOnAction(e -> {
-            if(!Objects.equals(surah.getText(), "") & !Objects.equals(reader.getText(), "")){
-                if (player.currentPlayer == null) {
-                    player.readSurah();
-                } else {
-                    player.currentPlayer.play();
-                }
-            }else {
-                surah.setFill(Color.RED);
-                surah.setText("Please select the reader and Surah");
-                new Timeline(new KeyFrame(Duration.millis(5000),_ -> {
-                    surah.setText("");
-                    surah.setFill(Color.BLACK);
-                })).play();
+        Label elapsed = new Label();
+        elapsed.textProperty().bind(Bindings.createStringBinding(
+                () -> formatTime(player.positionProperty().get()), player.positionProperty()));
+        Label total = new Label();
+        total.textProperty().bind(Bindings.createStringBinding(
+                () -> formatTime(player.durationProperty().get()), player.durationProperty()));
+        Region space = new Region();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        VBox timeline = new VBox(6, progress, new HBox(elapsed, space, total));
+        timeline.setMaxWidth(540);
 
-            }
-        });
+        Label status = new Label();
+        status.setId("status");
+        status.textProperty().bind(player.messageProperty());
+        status.setWrapText(true);
+        status.setAlignment(Pos.CENTER);
+        status.setMaxWidth(540);
+        status.getStyleClass().add("status");
+        player.stateProperty().addListener((obs, oldState, state) ->
+                status.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("error"),
+                        state == SurahPlayer.State.ERROR));
+        notice.setWrapText(true);
+        notice.getStyleClass().add("notice");
+        notice.setAlignment(Pos.CENTER);
+        notice.managedProperty().bind(notice.textProperty().isNotEmpty());
+        notice.visibleProperty().bind(notice.managedProperty());
 
-        pause.setOnAction(e -> {
-            if (player.currentPlayer != null) {
-                player.currentPlayer.pause();
-            }
-        });
-
-        vbox.getChildren().addAll(reader, surah);
-        hbox.getChildren().addAll(previous, play, pause, next);
-
-
-        VBox all = new VBox(20, vbox, hbox);
-        all.setAlignment(Pos.CENTER);
-
-        root.setCenter(all);
+        root = new VBox(20, heading, surah, reader, ayah, timeline, controls, status, notice);
+        root.setAlignment(Pos.CENTER);
+        root.setPadding(new Insets(30));
+        root.getStyleClass().add("player-panel");
     }
 
-    public BorderPane getView() {
-        return root;
+    static String formatTime(double seconds) {
+        if (!Double.isFinite(seconds) || seconds < 0) return "0:00";
+        long total = (long) seconds;
+        return "%d:%02d".formatted(total / 60, total % 60);
     }
 
-    public void setSurahName(String name) {
-        surah.setText(name);
-    }
-
-    public void setReaderName(String name) {
-        reader.setText(name);
-    }
-    public void showError(String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Error");
-        alert.setHeaderText("An error occurred");
-        alert.setContentText(message);
-        alert.showAndWait();
-    }
+    public VBox getView() { return root; }
+    public void setSurahName(String name) { surah.setText(name); }
+    public void setReaderName(String name) { reader.setText(name); }
+    public void showNotice(String message) { notice.setText(message); }
 }
