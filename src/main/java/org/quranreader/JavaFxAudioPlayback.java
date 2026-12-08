@@ -36,6 +36,14 @@ final class JavaFxAudioPlayback implements AudioPlayback {
     public void play() { player.play(); }
     public void pause() { player.pause(); }
     public void seek(double seconds) { player.seek(Duration.seconds(seconds)); }
+    public void rate(double rate) { player.setRate(rate); }
+    public void range(double start, double end) {
+        // Clear the old bounds first so moving to an earlier ayah is always valid.
+        player.setStartTime(Duration.ZERO);
+        player.setStopTime(Duration.INDEFINITE);
+        player.setStopTime(Duration.seconds(end));
+        player.setStartTime(Duration.seconds(start));
+    }
     public void dispose() {
         player.setOnReady(null);
         player.setOnEndOfMedia(null);

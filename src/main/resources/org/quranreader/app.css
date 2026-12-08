@@ -1,24 +1,69 @@
 .root {
-    -fx-font-family: "Segoe UI", "Arial", sans-serif;
+    -fx-font-family: "Segoe UI";
     -fx-font-size: 14px;
-    -fx-background-color: #f5f7f5;
-    -fx-accent: #1c6b53;
-    -fx-focus-color: #1c6b53;
+    -paper: #fcfcf8;
+    -panel: #f0f4ee;
+    -ink: #203d32;
+    -muted: #62766b;
+    -line: #dce5dc;
+    -highlight: #f5ebc7;
+    -fx-base: #f3f6f1;
+    -fx-background: -paper;
+    -fx-control-inner-background: -paper;
+    -fx-text-base-color: -ink;
+    -fx-text-background-color: -ink;
+    -fx-accent: #32765c;
+    -fx-focus-color: #32765c;
+    -fx-faint-focus-color: #32765c22;
 }
-.library-panel { -fx-padding: 22; -fx-background-color: #edf2ee; }
-.player-panel { -fx-background-color: #fafbf8; }
-.section-heading { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #214b3c; }
-.eyebrow { -fx-font-size: 12px; -fx-text-fill: #5b7368; -fx-font-weight: bold; }
-.surah-title { -fx-font-size: 27px; -fx-font-weight: bold; -fx-text-fill: #183c2f; }
-.reciter-title { -fx-font-size: 17px; -fx-text-fill: #53675c; }
-.text-field { -fx-background-radius: 6; -fx-padding: 9 10; }
-.list-view { -fx-background-color: transparent; -fx-border-color: #d7e2d9; -fx-border-radius: 6; }
-.list-cell { -fx-background-color: #fafbf8; -fx-padding: 8 10; }
-.list-cell:filled:selected { -fx-background-color: #d2e7db; -fx-text-fill: #173c2c; }
-.list-cell:filled:hover { -fx-background-color: #e4eee6; }
-.button { -fx-padding: 10 16; -fx-background-radius: 7; -fx-cursor: hand; }
-.primary-button { -fx-background-color: #1c6b53; -fx-text-fill: white; -fx-font-weight: bold; }
-.primary-button:hover { -fx-background-color: #15533f; }
-.status { -fx-text-fill: #53675c; }
-.status:error, .notice { -fx-text-fill: #a03232; }
-.split-pane-divider { -fx-background-color: #d7e2d9; -fx-padding: 0 2; }
+.root.dark {
+    -paper: #14251e;
+    -panel: #1c3027;
+    -ink: #e3ebe2;
+    -muted: #a4b8aa;
+    -line: #31483b;
+    -highlight: #494529;
+    -fx-base: #243b2f;
+    -fx-background: -paper;
+    -fx-control-inner-background: -paper;
+    -fx-text-base-color: -ink;
+    -fx-text-background-color: -ink;
+    -fx-accent: #76b997;
+    -fx-focus-color: #76b997;
+}
+.app-root, .reader-pane, .scroll-pane, .scroll-pane > .viewport { -fx-background-color: -paper; }
+.label { -fx-text-fill: -ink; }
+.header { -fx-padding: 22 26 15 26; -fx-background-color: -panel; -fx-border-color: transparent transparent -line transparent; }
+.brand { -fx-font-size: 27px; -fx-font-weight: bold; }
+.muted { -fx-text-fill: -muted; -fx-font-size: 13px; }
+.section-title { -fx-font-size: 17px; -fx-font-weight: bold; }
+.surah-heading { -fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.sidebar { -fx-background-color: -panel; -fx-padding: 20 14; }
+.sidebar .list-view { -fx-background-color: transparent; -fx-border-width: 0; }
+.sidebar .list-cell { -fx-background-color: -panel; -fx-padding: 10 14; -fx-font-size: 16px; }
+.sidebar .list-cell:filled:selected { -fx-background-color: -fx-accent; -fx-text-fill: white; -fx-background-radius: 8; }
+.list-view { -fx-background-color: -paper; -fx-border-color: -line; -fx-border-radius: 5; -fx-background-insets: 0; }
+.list-cell { -fx-background-color: -paper; -fx-text-fill: -ink; -fx-padding: 10; }
+.list-cell:filled:selected { -fx-background-color: -panel; -fx-text-fill: -ink; }
+.verse-list { -fx-border-width: 0; -fx-padding: 0 16; }
+.verse-list .list-cell { -fx-border-color: transparent transparent -line transparent; -fx-border-width: 1; }
+.verse-list .list-cell:filled:selected { -fx-background-color: -panel; -fx-border-color: -fx-accent; -fx-border-radius: 8; }
+.verse-list .list-cell:filled:reciting { -fx-background-color: -highlight; -fx-background-radius: 8; }
+.quran-text { -fx-text-fill: -ink; }
+.ayah-number { -fx-background-color: -panel; -fx-background-radius: 24; -fx-padding: 7; -fx-text-fill: -muted; -fx-font-size: 14px; }
+.playback-panel { -fx-background-color: -panel; -fx-border-color: -line transparent transparent transparent; }
+.row-title { -fx-font-size: 16px; -fx-font-weight: bold; }
+.button { -fx-background-radius: 7; -fx-padding: 9 13; -fx-cursor: hand; }
+.button.primary { -fx-background-color: #276b50; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.primary:hover { -fx-background-color: #368662; }
+.text-field { -fx-background-radius: 7; -fx-padding: 9 11; -fx-text-fill: -ink; -fx-prompt-text-fill: -muted; }
+.combo-box { -fx-background-radius: 7; -fx-padding: 4; }
+.tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: -paper; }
+.tab-pane .tab { -fx-background-color: -paper; -fx-padding: 10 17; }
+.tab-pane .tab:selected { -fx-background-color: -panel; -fx-border-color: transparent transparent -fx-accent transparent; -fx-border-width: 0 0 3 0; }
+.tab-pane .tab .tab-label { -fx-text-fill: -ink; }
+.tab-pane .tab:selected .tab-label { -fx-font-weight: bold; }
+.notice { -fx-text-fill: -muted; -fx-background-color: -panel; -fx-font-size: 12px; }
+.hyperlink { -fx-text-fill: -fx-accent; }
+.check-box { -fx-text-fill: -ink; }
+.progress-bar > .bar { -fx-background-color: -fx-accent; }

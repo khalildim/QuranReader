@@ -1,0 +1,8 @@
+package org.quranreader;
+
+public final class Launcher {
+    private Launcher() { }
+    public static void main(String[] args) {
+        javafx.application.Application.launch(QuranReaderApp.class, args);
+    }
+}

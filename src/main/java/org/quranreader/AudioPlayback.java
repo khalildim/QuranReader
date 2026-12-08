@@ -14,5 +14,7 @@ interface AudioPlayback {
     void play();
     void pause();
     void seek(double seconds);
+    void rate(double rate);
+    void range(double start, double end);
     void dispose();
 }

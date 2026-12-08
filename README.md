@@ -1,59 +1,146 @@
 # Quran Reader
 
-A JavaFX desktop player for local, ayah-by-ayah Quran recordings.
+An offline-first Windows Quran reader and player, implemented with Java 25,
+JavaFX and SQLite. Arabic is the default interface; English and dark/light themes
+are available from the header.
 
-## Run
+## Use the Windows application
 
-Install a JDK version 21 or newer and set `JAVA_HOME` to its installation directory.
-From the project directory on Windows:
+Extract the entire `QuranReader-2.0.0-windows-x64.zip` and open
+`QuranReader/QuranReader.exe`. Keep the adjacent `app` and `runtime` folders.
+Java is included; users do not need to install a JDK.
+
+1. All 114 surahs and 6,236 ayahs are immediately available for offline reading.
+2. Connect once to load MP3Quran's recitation catalogue.
+3. Choose a reciter, then download a surah from the reader or Downloads tab.
+   Download all queues the available surahs for that recitation.
+4. Play downloaded recordings without an internet connection.
+5. Double-click an ayah (or select it and press Enter) to jump to it when timing
+   data is available. Follow recitation scrolls to the highlighted ayah.
+
+Downloads can be paused, resumed, retried and removed. Interrupted downloads
+reopen paused after a restart. Removing audio preserves history and bookmarks.
+Download sizes are displayed when the server reports them. The app uses one
+continuous MP3 per surah, avoiding the gaps introduced by switching ayah files.
+Natural pauses in the original recitation remain.
+
+## Playback and reading
+
+- Play/pause, seeking, previous/next surah and timed ayah navigation.
+- Play a surah or selected ayah once, twice, or continuously.
+- Speeds: 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2×.
+- Automatic resume position per recitation and surah; opening the app does not
+  automatically start sound.
+- Listening progress saves every five seconds and on pause, selection change,
+  completion and normal exit.
+- Listening completion requires at least 97% unique recording coverage. Seeking
+  to the end or repeatedly playing one ayah does not mark the surah completed.
+- Reading position is separate from listening position. Click/scroll to retain a
+  reading location; explicitly choose Mark surah as read for completion.
+- Bookmarks, separate reading/listening histories, adjustable Quran font size.
+- Optional automatic continuation to the next downloaded surah.
+- Search surahs by number, English or Arabic name, and reciters in either language.
+
+The English option translates the interface, not the Quran itself.
+
+## Content and provider limitations
+
+Quran text is bundled from the unmodified Tanzil Uthmani 1.1 source with its
+copyright notice. The app verifies the file's SHA-256, verse sequence and counts
+at startup. Amiri Quran is bundled for Arabic rendering. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The app requests **Hafs an Asim** recitations to match the bundled text.
+It uses [MP3Quran v4](https://docs.mp3quran.net) directly, without a private audio
+server, account, API key or Cloudflare storage.
+
+- Catalogue: `/v4/recitations?riwayah=hafs_an_asim&locale=ar&all=true` (also English).
+- Audio metadata: `/v4/recitations/{code}/surahs/{surah}`.
+- Ayah timing: `/v4/recitations/{code}/surahs/{surah}/ayah-timings`.
+- Stable recitation codes identify local files; numeric provider IDs are not used
+  as persistent identities.
+- Metadata is cached in SQLite with TTLs and conditional ETag requests.
+- Only variants actually returned by the API are used. Smallest available MP3
+  selects `mp3_64` when available (or original if its reported size is smaller);
+  otherwise it downloads the original MP3. It does not invent compact URLs or
+  re-encode recordings. Opus is not used by the JavaFX playback backend.
+- Ayah highlighting, ayah seeking and ayah repeat require timing data for the exact
+  recording. Recordings without timing still play continuously with surah repeat.
+  Provider timing can have occasional alignment errors.
+- Downloads need internet access. Previously downloaded audio, text, history and
+  bookmarks remain usable when the provider is unavailable.
+- The history screen shows the most recent 1,000 listening entries; older resume
+  positions remain stored.
+
+## Local data and recovery
+
+Data is stored at `%LOCALAPPDATA%\QuranReader`:
+
+```text
+library.db                 SQLite settings, catalogue, download index and history
+audio/<reciter>_rN/         full-surah MP3s
+  001-original.mp3
+  002-original.mp3.part    resumable incomplete file
+  ...part.properties       server validator for safe resumption
+app.lock                   prevents concurrent access by a second app instance
+```
+
+Files are written to partial paths, validated, hashed and atomically finalized
+where supported. Resume uses HTTP Range plus If-Range with an ETag or last-modified
+validator. If a server ignores Range, the app restarts safely. Downloads have
+timeouts, bounded retries, size checks and disk-space checks. Stored SHA-256 hashes
+are checked before local playback; a mismatch asks for a fresh download.
+The download queue is serial to limit memory use and avoid overloading the provider.
+
+Back up the whole data directory **after closing the app**, including the database
+and audio directory. The app does not upload history or bookmarks.
+For development/tests, override the data directory with
+`-Dquranreader.dataDir=<absolute-directory>`.
+
+## Development
+
+Requirements: Windows x64, JDK 25 with JavaFX-compatible Windows multimedia
+support, and internet access for the first Maven dependency download.
 
 ```powershell
-# If java is already on PATH, this sets JAVA_HOME for the current terminal:
 $env:JAVA_HOME = Split-Path (Split-Path (Get-Command java).Source -Parent) -Parent
 .\mvnw.cmd javafx:run
 ```
 
-On Linux/macOS, use `./mvnw javafx:run` with `JAVA_HOME` configured.
-The first build needs internet access to download Maven dependencies.
-
-## Audio library
-
-Reciters and their audio folders are configured in `src/main/resources/reciters.json`.
-Update `basePath` if your recordings are stored elsewhere, then rebuild/relaunch.
-Audio files are not included with the app.
-
-The default filename pattern is `%06d.mp3`: `001001.mp3` is surah 1, ayah 1.
-An existing `001000.mp3` opening track is preserved. The player indexes matching
-files in the background, ignores unrelated files and folders, and navigates through
-the available tracks in numeric order. A gap does not skip the rest of a surah.
-Selecting a surah with no recordings shows a message; a corrupt recording stops
-with an error so you can retry it or move to the next available ayah.
-
-## Controls and saved position
-
-- Search reciters by name or ID, and surahs by number, English name, or Arabic name.
-- Select a reciter and surah, then press Play. Changing either stops existing audio.
-- Previous/Next navigate available tracks, including across surah boundaries.
-- Click or drag the progress slider to seek; arrow keys and Home/End also work.
-- Playback stops after the last available recording, up to surah 114.
-- The reciter, track, and position are saved every 15 seconds, on pause, before
-  selection changes, and on normal exit. Startup restores the position without autoplay.
-
-Settings are stored in `~/.quranreader/playback.properties`. A Java system property,
-`quranreader.settingsFile`, can override the file location for testing.
-
-## Build and tests
+In IntelliJ, reload the Maven project and select JDK 25. Run
+`org.quranreader.Launcher`; the launcher avoids the JavaFX classpath startup issue.
 
 ```powershell
-.\mvnw.cmd clean verify
+# Deterministic unit and local HTTP integration tests (no external API dependency)
+.\mvnw.cmd -B -ntp verify
+
+# Also exercise the live catalogue, timestamps and one small MP3 download
+.\mvnw.cmd -B -ntp verify '-Dquranreader.live=true'
+
+# Build, test and package a portable Windows distribution with bundled runtime
+.\scripts\package-windows.ps1
+
+# Additionally build an installer if a compatible WiX toolset is available
+.\scripts\package-windows.ps1 -Installer
 ```
 
-Tests cover playback resource lifetimes, ready and pending preloads, stale callbacks,
-navigation bounds, missing/corrupt audio, UTF-8 resources, and saved positions.
-They use a fake audio backend and temporary settings folders, so no audio device or
-personal audio files are required. Real audio decoding is checked separately in the app.
+Outputs are in `target/distribution`. Packaging uses
+[JDK jpackage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html).
+The ZIP includes a SHA-256 sidecar. Packages are unsigned.
+A Windows GitHub Actions workflow verifies and packages the app on pushes and PRs.
 
-The output is `target/quranreader-1.0-SNAPSHOT.jar`. It contains application resources
-and can run independently of the source directory when its JavaFX and JSON dependencies
-are supplied on the module path. It is not a standalone installer or a fat JAR;
-`mvnw javafx:run` is the supported development launch command.
+## Code structure
+
+- `data/`: verified Quran text, local paths, SQLite persistence, listening coverage.
+- `model/`: validated immutable API/download/timing models.
+- `net/`: MP3Quran client, safe resumable transfer and persistent download queue.
+- `SurahPlayer`: playback state and repetition, independent of the JavaFX media
+  backend for deterministic tests.
+- `ui/`: localized reading/download views; virtualized lists keep long surahs
+  and large catalogues responsive.
+- `QuranReaderApp`: application lifecycle, navigation and coordination.
+- `src/test/`: playback, persistence, content integrity, HTTP caching, transfers
+  and an opt-in live-provider smoke test.
+
+Audio network requests and file verification run outside the JavaFX UI thread.
+SQLite uses WAL and ordered writes; data is kept outside the installation directory.

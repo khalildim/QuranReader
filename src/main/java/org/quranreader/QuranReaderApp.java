@@ -1,180 +1,447 @@
 package org.quranreader;
 
-import java.io.IOException;
-import java.util.List;
+import com.google.gson.reflect.TypeToken;
+import java.io.*;
+import java.nio.channels.*;
+import java.nio.file.*;
+import java.text.Normalizer;
+import java.time.*;
+import java.time.format.*;
+import java.util.*;
 import java.util.concurrent.*;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
-import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.concurrent.Task;
-import javafx.scene.Scene;
-import javafx.scene.control.Alert;
-import javafx.scene.control.SplitPane;
+import java.util.function.*;
+import javafx.animation.*;
+import javafx.application.*;
+import javafx.collections.*;
+import javafx.collections.transformation.FilteredList;
+import javafx.geometry.*;
+import javafx.scene.*;
+import javafx.scene.control.*;
 import javafx.scene.image.Image;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-import models.Reciter;
-import models.Surah;
+import javafx.util.StringConverter;
+import org.quranreader.data.*;
+import org.quranreader.model.*;
+import org.quranreader.net.*;
+import org.quranreader.ui.*;
 
 public final class QuranReaderApp extends Application {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "quran-library");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private final BookmarkStore bookmarks = BookmarkStore.userStore();
+    private final ExecutorService io=Executors.newVirtualThreadPerTaskExecutor();
+    private final Map<String,Download> downloads=new HashMap<>();
+    private List<Recitation> catalogue=List.of();
+    private Store store;
+    private AppPaths paths;
+    private QuranText quran;
+    private Mp3QuranClient api;
+    private DownloadManager manager;
     private SurahPlayer player;
-    private SelectedData ui;
-    private ReciterField reciters;
-    private SurahField surahs;
-    private Reciter selectedReciter;
-    private int selectedSurah;
-    private boolean syncingSelection;
-    private boolean closing;
-    private boolean scanning;
-    private long scanGeneration;
-    private Task<List<AudioTrack>> scan;
+    private I18n i18n;
+    private Stage stage;
+    private BorderPane root;
+    private TabPane tabs;
+    private ReaderPane reader;
+    private DownloadsPane library;
+    private ComboBox<Recitation> reciters;
+    private ListView<QuranText.Surah> surahs;
+    private Label notice,connection;
+    private Recitation selectedRecitation;
+    private int selectedSurah=1;
+    private String playingCode;
+    private int playingSurah;
+    private boolean played,closing,syncing;
+    private long selectionGeneration;
     private Timeline autosave;
-    private BookmarkStore.Bookmark lastSaved;
+    private Future<?> catalogueRequest,selectionRequest;
+    private FileChannel lockChannel;
+    private FileLock appLock;
+    private ListView<Store.Progress> listeningList;
+    private ListView<Store.Reading> readingList;
+    private ListView<Store.Bookmark> bookmarkList;
 
     @Override public void start(Stage stage) {
+        this.stage=stage;
         try {
-            reciters = new ReciterField(QuranLibrary.loadReciters());
-            surahs = new SurahField(QuranLibrary.loadSurahs());
-        } catch (IOException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, e.getMessage());
-            alert.setHeaderText("Quran Reader could not load its library");
-            alert.showAndWait();
-            Platform.exit();
-            return;
+            paths=AppPaths.user();
+            lockChannel=FileChannel.open(paths.root().resolve("app.lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
+            appLock=lockChannel.tryLock();
+            if(appLock==null)throw new IOException("Quran Reader is already open for this data folder. / التطبيق مفتوح بالفعل.");
+            store=new Store(paths.database());quran=new QuranText();
+            try(var font= getClass().getResourceAsStream("/fonts/AmiriQuran-Regular.ttf")){
+                if(font==null||Font.loadFont(font,32)==null)throw new IOException("Quran font could not be loaded.");
+            }
+            i18n=new I18n(store.getPreference("language","ar"));
+            api=new Mp3QuranClient(store);player=new SurahPlayer();
+            player.speed(numberPreference("speed",1,.5,2));
+            downloads.putAll(store.downloads().stream().collect(java.util.stream.Collectors.toMap(Download::key,Function.identity())));
+            manager=new DownloadManager(store,paths,api,quran,d -> fx(() -> onDownload(d)));
+            loadCachedCatalogue();
+            selectedSurah=(int)numberPreference("surah",1,1,114);
+            String saved=store.getPreference("recitation","mahmoud-husary/r1");
+            selectedRecitation=catalogue.stream().filter(r -> r.code().equals(saved)).findFirst().orElse(catalogue.isEmpty()?null:catalogue.getFirst());
+            player.positionProperty().addListener((o,old,value) -> {if(reader!=null)reader.refresh();});
+            player.durationProperty().addListener((o,old,value) -> {if(reader!=null)reader.refresh();});
+            player.ayahProperty().addListener((o,old,value) -> {if(reader!=null)reader.highlight();});
+            player.stateProperty().addListener((o,old,value) -> {
+                if(value==SurahPlayer.State.PLAYING)played=true;
+                if(reader!=null)reader.refresh();
+                if(value==SurahPlayer.State.PAUSED||value==SurahPlayer.State.FINISHED)savePosition();
+            });
+            player.onFinished(() -> {
+                savePosition();
+                if(Boolean.parseBoolean(store.getPreference("autoNext","false"))&&selectedRecitation!=null) {
+                    for(int n=selectedSurah+1;n<=114;n++){
+                        var d=downloads.get(selectedRecitation.code()+":"+n);
+                        if(d!=null&&d.ready()){selectSurah(n,true);break;}
+                    }
+                }
+            });
+            buildScene();
+            var icon=getClass().getResource("/images/quran.png");if(icon!=null)stage.getIcons().add(new Image(icon.toExternalForm()));
+            stage.setMinWidth(980);stage.setMinHeight(720);stage.show();
+            prepareSelection(false);
+            refreshCatalogue();
+            autosave=new Timeline(new KeyFrame(Duration.seconds(5),e -> savePosition()));
+            autosave.setCycleCount(Timeline.INDEFINITE);autosave.play();
+        } catch(Exception e) {
+            e.printStackTrace();
+            Alert alert=new Alert(Alert.AlertType.ERROR,e.getMessage());
+            alert.setHeaderText("Quran Reader / قارئ القرآن");alert.showAndWait();Platform.exit();
         }
-        player = new SurahPlayer();
-        ui = new SelectedData(player);
-
-        surahs.getListView().getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> {
-            if (selected == null || syncingSelection || surahs.isFiltering()) return;
-            saveBookmark();
-            selectedSurah = selected.getNumber();
-            ui.setSurahName(selected.getName());
-            if (!scanning) player.selectSurah(selectedSurah);
-        });
-        reciters.getListView().getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> {
-            if (selected != null && !syncingSelection && !reciters.isFiltering()) loadReciter(selected, null);
-        });
-        player.trackProperty().addListener((obs, old, track) -> {
-            if (track == null) return;
-            boolean changedSurah = selectedSurah != track.surah();
-            selectedSurah = track.surah();
-            Surah selected = surahs.getItems().get(selectedSurah - 1);
-            ui.setSurahName(selected.getName());
-            // Advancing within a surah must not erase a search the user is typing.
-            if (!changedSurah) return;
-            syncingSelection = true;
-            try { surahs.select(selected); } finally { syncingSelection = false; }
-        });
-        player.stateProperty().addListener((obs, old, state) -> {
-            if (state == SurahPlayer.State.PAUSED || state == SurahPlayer.State.FINISHED) saveBookmark();
-        });
-
-        VBox library = new VBox(20, reciters.getView(), surahs.getView());
-        library.getStyleClass().add("library-panel");
-        VBox.setVgrow(reciters.getView(), Priority.SOMETIMES);
-        VBox.setVgrow(surahs.getView(), Priority.ALWAYS);
-        reciters.getView().setPrefHeight(245);
-        surahs.getView().setPrefHeight(400);
-        library.setMinWidth(270);
-        ui.getView().setMinWidth(390);
-        SplitPane root = new SplitPane(library, ui.getView());
-        root.setDividerPositions(0.35);
-        Scene scene = new Scene(root, 1000, 720);
-        var stylesheet = getClass().getResource("/org/quranreader/app.css");
-        if (stylesheet != null) scene.getStylesheets().add(stylesheet.toExternalForm());
-        var icon = getClass().getResource("/images/quran.png");
-        if (icon != null) stage.getIcons().add(new Image(icon.toExternalForm()));
-        stage.setTitle("Quran Reader");
-        stage.setMinWidth(740);
-        stage.setMinHeight(560);
-        stage.setScene(scene);
-        stage.show();
-
-        try {
-            bookmarks.load().ifPresent(saved -> reciters.getItems().stream()
-                    .filter(reciter -> reciter.getId().equals(saved.reciterId())).findFirst().ifPresent(reciter -> {
-                        syncingSelection = true;
-                        try {
-                            reciters.select(reciter);
-                            surahs.select(surahs.getItems().get(saved.surah() - 1));
-                        } finally { syncingSelection = false; }
-                        selectedSurah = saved.surah();
-                        ui.setSurahName(surahs.getItems().get(selectedSurah - 1).getName());
-                        loadReciter(reciter, saved);
-                    }));
-        } catch (IOException e) { ui.showNotice("Could not restore the last position. You can still select and play audio."); }
-        autosave = new Timeline(new KeyFrame(Duration.seconds(15), event -> saveBookmark()));
-        autosave.setCycleCount(Timeline.INDEFINITE);
-        autosave.play();
     }
 
-    private void loadReciter(Reciter reciter, BookmarkStore.Bookmark saved) {
-        saveBookmark();
-        selectedReciter = reciter;
-        ui.setReaderName(reciter.getName());
-        if (scan != null) scan.cancel(true);
-        long generation = ++scanGeneration;
-        scanning = true;
-        player.beginLoading();
-        Task<List<AudioTrack>> task = new Task<>() {
-            @Override protected List<AudioTrack> call() throws IOException { return AudioCatalog.scan(reciter); }
-        };
-        scan = task;
-        task.setOnSucceeded(event -> {
-            if (closing || generation != scanGeneration) return;
-            scanning = false;
-            player.setCatalog(task.getValue(), selectedSurah, saved == null ? -1 : saved.trackIndex(),
-                    saved == null ? 0 : saved.seconds());
+    private void buildScene() {
+        syncing=true;
+        root=new BorderPane();root.getStyleClass().add("app-root");
+        root.setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
+        Label brand=new Label(i18n.text("app"));brand.getStyleClass().add("brand");
+        Label tagline=new Label(i18n.text("tagline"));tagline.getStyleClass().add("muted");
+        Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);
+        Button language=new Button(i18n.arabic()?"English":"العربية");language.setId("language");
+        language.setOnAction(e -> {
+            store.setPreference("language",i18n.arabic()?"en":"ar");
+            i18n=new I18n(store.getPreference("language","ar"));buildScene();
         });
-        task.setOnFailed(event -> {
-            if (closing || generation != scanGeneration) return;
-            scanning = false;
-            player.fail(task.getException().getMessage());
+        Button theme=new Button(i18n.text(isDark()?"light":"dark"));theme.setId("theme");
+        theme.setOnAction(e -> {store.setPreference("theme",isDark()?"light":"dark");applyTheme();theme.setText(i18n.text(isDark()?"light":"dark"));});
+        HBox brandRow=new HBox(14,new VBox(4,brand,tagline),space,theme,language);brandRow.setAlignment(Pos.CENTER_LEFT);
+        TextField findReciter=new TextField();findReciter.setPromptText(i18n.text("searchReciter"));findReciter.setPrefWidth(200);findReciter.setId("reciter-search");
+        reciters=new ComboBox<>();reciters.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(reciters,Priority.ALWAYS);
+        reciters.setId("reciter-choice");reciters.setAccessibleText(i18n.text("reciter"));
+        reciters.setConverter(new StringConverter<>(){
+            public String toString(Recitation r){return r==null?"":recitationName(r);}
+            public Recitation fromString(String value){return null;}
         });
-        worker.execute(task);
+        reciters.getItems().setAll(catalogue);reciters.setValue(selectedRecitation);
+        findReciter.textProperty().addListener((o,old,value) -> {
+            var selected=selectedRecitation;syncing=true;
+            String query=normalize(value);
+            reciters.getItems().setAll(catalogue.stream().filter(r -> normalize(r.nameAr()+" "+r.nameEn()+" "+r.style()).contains(query)).toList());
+            reciters.setValue(selected);syncing=false;
+        });
+        reciters.setOnAction(e -> {
+            if(syncing||reciters.getValue()==null||reciters.getValue().equals(selectedRecitation))return;
+            savePosition();selectedRecitation=reciters.getValue();store.setPreference("recitation",selectedRecitation.code());
+            prepareSelection(false);library.recitation(selectedRecitation);
+        });
+        Button refresh=button("refresh",this::refreshCatalogue);refresh.setId("refresh-catalogue");
+        HBox selector=new HBox(10,new Label(i18n.text("reciter")),reciters,findReciter,refresh);selector.setAlignment(Pos.CENTER_LEFT);
+        connection=new Label(i18n.text(catalogue.isEmpty()?"noCatalogue":"cached"));connection.getStyleClass().add("muted");connection.setWrapText(true);
+        VBox header=new VBox(14,brandRow,selector,connection);header.getStyleClass().add("header");root.setTop(header);
+        root.setLeft(sidebar());
+        reader=new ReaderPane(i18n,player,new ReaderPane.Actions(){
+            public void download(){enqueue(selectedSurah);}
+            public void previous(){selectSurah(Math.max(1,selectedSurah-1),false);}
+            public void next(){selectSurah(Math.min(114,selectedSurah+1),false);}
+            public void reading(int surah,int ayah){store.reading(surah,ayah,false);}
+            public void bookmark(int surah,int ayah){store.toggleBookmark(surah,ayah);message("bookmarkSaved");}
+            public void markRead(int surah){store.reading(surah,quran.surah(surah).verses().size(),true);message("markedRead");}
+            public void setting(String key,String value){store.setPreference(key,value);}
+        },numberPreference("fontSize",32,22,48),Boolean.parseBoolean(store.getPreference("follow","true")),numberPreference("speed",1,.5,2));
+        library=new DownloadsPane(i18n,quran,downloads,new DownloadsPane.Actions(){
+            public void download(int surah){enqueue(surah);}
+            public void pause(int surah){if(selectedRecitation!=null)manager.pause(selectedRecitation.code(),surah);}
+            public void remove(int surah){removeDownload(surah);}
+            public void all(){
+                if(selectedRecitation==null){message("selectReciter");return;}
+                if(confirm(i18n.text("downloadConfirm",selectedRecitation.surahs().size()))){
+                    for(int n:selectedRecitation.surahs())enqueue(n);message("allQueued");
+                }
+            }
+            public void pauseAll(){manager.pauseAll();}
+        });
+        library.recitation(selectedRecitation);
+        tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.getTabs().addAll(tab("read",reader),tab("library",library),tab("history",historyPane()),tab("bookmarks",bookmarksPane()),tab("settings",settingsPane()));
+        tabs.getSelectionModel().selectedIndexProperty().addListener((o,old,value) -> {
+            if(value.intValue()==2||value.intValue()==3){savePosition();refreshHistory();}
+        });
+        root.setCenter(tabs);
+        notice=new Label(i18n.text("welcome"));notice.getStyleClass().add("notice");notice.setWrapText(true);
+        notice.setPadding(new Insets(9,24,9,24));root.setBottom(notice);
+        Scene scene=stage.getScene();
+        if(scene==null){scene=new Scene(root,1260,900);stage.setScene(scene);}else scene.setRoot(root);
+        scene.getStylesheets().setAll(Objects.requireNonNull(getClass().getResource("/org/quranreader/app.css")).toExternalForm());
+        stage.setTitle(i18n.text("app"));applyTheme();syncing=false;
+        showReader();refreshHistory();
     }
 
-    private void saveBookmark() {
-        if (player == null || selectedReciter == null || player.trackProperty().get() == null) return;
-        var snapshot = new BookmarkStore.Bookmark(selectedReciter.getId(),
-                player.trackProperty().get().index(), player.positionProperty().get());
-        if (snapshot.equals(lastSaved)) return;
-        lastSaved = snapshot;
-        worker.execute(() -> {
-            try { bookmarks.save(snapshot); }
-            catch (IOException e) {
-                Platform.runLater(() -> {
-                    lastSaved = null;
-                    if (!closing) ui.showNotice("Could not save your playback position.");
+    private VBox sidebar() {
+        Label heading=new Label(i18n.text("surahs"));heading.getStyleClass().add("section-title");
+        TextField search=new TextField();search.setPromptText(i18n.text("search"));search.setId("surah-search");
+        surahs=new ListView<>();surahs.setId("surah-list");surahs.setFixedCellSize(55);
+        var filtered=new FilteredList<>(FXCollections.observableArrayList(quran.surahs()));
+        surahs.setItems(filtered);surahs.setPlaceholder(new Label(i18n.text("noMatches")));
+        surahs.setCellFactory(view -> new ListCell<>(){
+            @Override protected void updateItem(QuranText.Surah s,boolean empty){
+                super.updateItem(s,empty);
+                setText(empty||s==null?null:s.number()+"  "+s.name(i18n.arabic()));
+            }
+        });
+        surahs.getSelectionModel().select(quran.surah(selectedSurah));
+        search.textProperty().addListener((o,old,value) -> {
+            syncing=true;surahs.getSelectionModel().clearSelection();
+            String query=normalize(value);
+            filtered.setPredicate(s -> normalize(s.number()+" "+s.arabic()+" "+s.english()).contains(query));
+            if(filtered.contains(quran.surah(selectedSurah)))surahs.getSelectionModel().select(quran.surah(selectedSurah));
+            syncing=false;
+        });
+        surahs.getSelectionModel().selectedItemProperty().addListener((o,old,value) -> {
+            if(value!=null&&!syncing)selectSurah(value.number(),false);
+        });
+        VBox panel=new VBox(12,heading,search,surahs);panel.setPrefWidth(245);panel.setMinWidth(210);
+        panel.getStyleClass().add("sidebar");VBox.setVgrow(surahs,Priority.ALWAYS);
+        return panel;
+    }
+
+    private Node historyPane(){
+        listeningList=new ListView<>();listeningList.setPlaceholder(new Label(i18n.text("listenNone")));
+        listeningList.setCellFactory(v -> new ListCell<>(){
+            @Override protected void updateItem(Store.Progress p,boolean empty){
+                super.updateItem(p,empty);setWrapText(true);
+                if(empty||p==null){setText(null);return;}
+                String name=catalogue.stream().filter(r -> r.code().equals(p.code())).findFirst().map(QuranReaderApp.this::recitationName).orElse(p.code());
+                int percent=p.duration()>0?(int)Math.min(100,p.heard()/p.duration()*100):0;
+                setText(quran.surah(p.surah()).name(i18n.arabic())+" · "+name+"\n"+
+                        i18n.text(p.complete()?"completed":"inProgress")+" · "+i18n.text("heard",percent)+" · "+
+                        i18n.text("lastPosition",ReaderPane.formatTime(p.position()))+"\n"+date(p.updated()));
+            }
+        });
+        listeningList.setOnMouseClicked(e -> {if(e.getClickCount()==2){
+            var p=listeningList.getSelectionModel().getSelectedItem();if(p==null)return;
+            catalogue.stream().filter(r -> r.code().equals(p.code())).findFirst().ifPresent(r -> {
+                savePosition();selectedRecitation=r;syncing=true;reciters.setValue(r);syncing=false;
+                library.recitation(r);store.setPreference("recitation",r.code());selectSurah(p.surah(),false);tabs.getSelectionModel().select(0);
+            });
+        }});
+        readingList=new ListView<>();readingList.setPlaceholder(new Label(i18n.text("noHistory")));
+        readingList.setCellFactory(v -> new ListCell<>(){
+            @Override protected void updateItem(Store.Reading r,boolean empty){
+                super.updateItem(r,empty);
+                setText(empty||r==null?null:quran.surah(r.surah()).name(i18n.arabic())+" · "+i18n.text("ayah",r.ayah())+
+                        " · "+i18n.text(r.complete()?"readDone":"inProgress")+"\n"+date(r.updated()));
+            }
+        });
+        readingList.setOnMouseClicked(e -> {if(e.getClickCount()==2){
+            var r=readingList.getSelectionModel().getSelectedItem();if(r!=null){selectSurah(r.surah(),false);reader.selectAyah(r.ayah());tabs.getSelectionModel().select(0);}
+        }});
+        VBox content=new VBox(12,label("listeningHistory"),listeningList,label("readingHistory"),readingList);
+        content.setPadding(new Insets(20));VBox.setVgrow(listeningList,Priority.ALWAYS);VBox.setVgrow(readingList,Priority.ALWAYS);
+        return content;
+    }
+    private Node bookmarksPane(){
+        bookmarkList=new ListView<>();bookmarkList.setPlaceholder(new Label(i18n.text("noBookmarks")));
+        bookmarkList.setCellFactory(v -> new ListCell<>(){
+            @Override protected void updateItem(Store.Bookmark b,boolean empty){
+                super.updateItem(b,empty);
+                setText(empty||b==null?null:quran.surah(b.surah()).name(i18n.arabic())+" · "+i18n.text("ayah",b.ayah())+
+                        "\n"+quran.surah(b.surah()).verses().get(b.ayah()-1).text());
+                setWrapText(true);
+            }
+        });
+        bookmarkList.setOnMouseClicked(e -> {if(e.getClickCount()==2){
+            var b=bookmarkList.getSelectionModel().getSelectedItem();if(b!=null){
+                store.reading(b.surah(),b.ayah(),false);selectSurah(b.surah(),false);reader.selectAyah(b.ayah());tabs.getSelectionModel().select(0);
+            }
+        }});
+        VBox box=new VBox(12,label("bookmarks"),bookmarkList);box.setPadding(new Insets(20));VBox.setVgrow(bookmarkList,Priority.ALWAYS);
+        return box;
+    }
+    private Node settingsPane(){
+        ComboBox<String> quality=new ComboBox<>();quality.getItems().addAll("compact","original");
+        quality.setConverter(new StringConverter<>(){public String toString(String s){return i18n.text(s);}public String fromString(String s){return s;}});
+        quality.setValue(store.getPreference("quality","compact"));quality.setOnAction(e -> store.setPreference("quality",quality.getValue()));
+        CheckBox next=new CheckBox(i18n.text("autoNext"));next.setSelected(Boolean.parseBoolean(store.getPreference("autoNext","false")));
+        next.setOnAction(e -> store.setPreference("autoNext",Boolean.toString(next.isSelected())));
+        Slider font=new Slider(22,48,numberPreference("fontSize",32,22,48));font.setShowTickLabels(true);font.setMajorTickUnit(6);font.setBlockIncrement(2);
+        font.valueProperty().addListener((o,old,value) -> {store.setPreference("fontSize",value.toString());reader.fontSize(value.doubleValue());});
+        Button folder=button("openFolder",() -> getHostServices().showDocument(paths.audio().toUri().toString()));
+        Label storage=new Label(paths.audio().toString());storage.setWrapText(true);storage.getStyleClass().add("muted");
+        Label credits=new Label(i18n.text("creditsText"));credits.setWrapText(true);
+        Hyperlink tanzil=new Hyperlink(i18n.text("textSource"));tanzil.setOnAction(e -> getHostServices().showDocument("https://tanzil.net/docs/text_license"));
+        Hyperlink mp3=new Hyperlink(i18n.text("audioSource"));mp3.setOnAction(e -> getHostServices().showDocument("https://www.mp3quran.net"));
+        Button license=button("fontLicense",() -> {
+            try(var input=getClass().getResourceAsStream("/licenses/Amiri-OFL.txt")){
+                var area=new TextArea(new String(Objects.requireNonNull(input).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+                area.setEditable(false);area.setWrapText(true);
+                Dialog<Void> dialog=new Dialog<>();dialog.initOwner(stage);dialog.setTitle(i18n.text("fontLicense"));
+                dialog.getDialogPane().setContent(area);dialog.getDialogPane().getButtonTypes().add(new ButtonType(i18n.text("close"),ButtonBar.ButtonData.CANCEL_CLOSE));dialog.showAndWait();
+            }catch(IOException e){message("loadError");}
+        });
+        VBox box=new VBox(14,label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
+                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license,label("aboutVersion"));
+        box.setPadding(new Insets(26));box.setMaxWidth(850);
+        ScrollPane scroll=new ScrollPane(box);scroll.setFitToWidth(true);return scroll;
+    }
+
+    private void selectSurah(int number,boolean autoplay){
+        savePosition();selectedSurah=number;store.setPreference("surah",Integer.toString(number));
+        syncing=true;if(surahs.getItems().contains(quran.surah(number))){surahs.getSelectionModel().select(quran.surah(number));surahs.scrollTo(quran.surah(number));}syncing=false;
+        prepareSelection(autoplay);
+    }
+    private void prepareSelection(boolean autoplay){
+        long generation=++selectionGeneration;
+        if(selectionRequest!=null)selectionRequest.cancel(true);
+        player.load(null,Timings.EMPTY,0);playingCode=null;played=false;
+        showReader();
+        if(selectedRecitation==null){message("selectReciter");return;}
+        Recitation recitation=selectedRecitation;int number=selectedSurah;
+        Download entry=downloads.get(recitation.code()+":"+number);
+        if(entry==null||!entry.ready()){message("downloadToPlay");return;}
+        message("checking");
+        selectionRequest=io.submit(() -> {
+            try {
+                Path audio=manager.resolve(entry.path());
+                if(!Files.isRegularFile(audio)||Files.size(audio)!=entry.bytes()||
+                        !ResumableTransfer.hash(audio).equals(entry.hash()))throw new IOException("Downloaded audio failed verification.");
+                Timings timestamps=entry.timingsJson().isBlank()?Timings.EMPTY:Mp3QuranClient.JSON.fromJson(entry.timingsJson(),Timings.class);
+                var previous=store.progress(recitation.code(),number);
+                double resume=previous.map(Store.Progress::position).orElse(0d);
+                double knownDuration=previous.map(Store.Progress::duration).orElse(0d);
+                fx(() -> {
+                    if(generation!=selectionGeneration)return;
+                    playingCode=recitation.code();playingSurah=number;
+                    player.load(audio,timestamps,resume,knownDuration);reader.refresh();message("welcome");
+                    if(autoplay)player.play();
+                });
+            }catch(Exception e){
+                if(Thread.currentThread().isInterrupted())return;
+                fx(() -> {
+                    if(generation!=selectionGeneration)return;
+                    var failed=new Download(entry.code(),entry.surah(),entry.quality(),"failed",entry.bytes(),entry.total(),
+                            entry.path(),entry.hash(),e.getMessage(),entry.timingsJson());
+                    store.download(failed);downloads.put(failed.key(),failed);library.refresh();message("missingFile");
                 });
             }
         });
     }
-
-    @Override public void stop() {
-        closing = true;
-        if (autosave != null) autosave.stop();
-        if (scan != null) scan.cancel(true);
-        saveBookmark();
-        if (player != null) player.close();
-        worker.shutdown();
-        try {
-            if (!worker.awaitTermination(3, TimeUnit.SECONDS)) worker.shutdownNow();
-        } catch (InterruptedException e) {
-            worker.shutdownNow();
-            Thread.currentThread().interrupt();
-        }
+    private void showReader(){
+        if(reader==null)return;
+        int ayah=store.readings().stream().filter(r -> r.surah()==selectedSurah).findFirst().map(Store.Reading::ayah).orElse(1);
+        reader.show(quran.surah(selectedSurah),selectedRecitation==null?null:recitationName(selectedRecitation),ayah);
+        reader.setDownloadAvailable(selectedRecitation!=null&&selectedRecitation.surahs().contains(selectedSurah));
     }
-
-    public static void main(String[] args) { launch(args); }
+    private void enqueue(int number){
+        if(selectedRecitation==null){message("selectReciter");return;}
+        manager.enqueue(selectedRecitation,number,store.getPreference("quality","compact"));
+    }
+    private void removeDownload(int number){
+        if(selectedRecitation==null||!confirm(i18n.text("removeConfirm")))return;
+        if(number==selectedSurah){savePosition();++selectionGeneration;if(selectionRequest!=null)selectionRequest.cancel(true);player.load(null,Timings.EMPTY,0);playingCode=null;}
+        manager.remove(selectedRecitation.code(),number);
+    }
+    private void onDownload(Download d){
+        if(d.status().equals("removed"))downloads.remove(d.key());else downloads.put(d.key(),d);
+        if(library!=null)library.refresh();
+        if(d.ready()&&selectedRecitation!=null&&d.code().equals(selectedRecitation.code())&&d.surah()==selectedSurah)prepareSelection(false);
+        if(d.status().equals("failed"))message("downloadError");
+    }
+    private void savePosition(){
+        if(store==null||player==null||playingCode==null||!played)return;
+        String code=playingCode;int number=playingSurah;double position=player.positionProperty().get(),duration=player.durationProperty().get();
+        var heard=player.coverage().drain();
+        // Ordered writes avoid an older periodic snapshot overwriting a later pause/exit position.
+        try {store.saveProgress(code,number,position,duration,heard);}
+        catch(RuntimeException e){if(!closing)message("saveError");e.printStackTrace();}
+    }
+    private void loadCachedCatalogue(){
+        try{
+            var type=new TypeToken<List<Recitation>>(){}.getType();
+            List<Recitation> cached=Mp3QuranClient.JSON.fromJson(store.getPreference("catalogue","[]"),type);
+            catalogue=cached==null?List.of():List.copyOf(cached);
+        }catch(RuntimeException e){catalogue=List.of();}
+    }
+    private void refreshCatalogue(){
+        if(api==null||closing)return;
+        if(catalogueRequest!=null&&!catalogueRequest.isDone())return;
+        if(connection!=null)connection.setText(i18n.text("connecting"));
+        catalogueRequest=io.submit(() -> {
+            try{
+                var result=api.catalogue(true);
+                store.setPreference("catalogue",Mp3QuranClient.JSON.toJson(result));
+                fx(() -> {
+                    catalogue=result;
+                    if(selectedRecitation==null){
+                        String saved=store.getPreference("recitation","mahmoud-husary/r1");
+                        selectedRecitation=result.stream().filter(r -> r.code().equals(saved)).findFirst().orElse(result.getFirst());
+                        prepareSelection(false);
+                    }else{
+                        String code=selectedRecitation.code();
+                        selectedRecitation=result.stream().filter(r -> r.code().equals(code)).findFirst().orElse(selectedRecitation);
+                    }
+                    syncing=true;reciters.getItems().setAll(result);reciters.setValue(selectedRecitation);syncing=false;
+                    library.recitation(selectedRecitation);connection.setText(i18n.text("online"));
+                });
+            }catch(Exception e){
+                if(Thread.currentThread().isInterrupted())return;
+                fx(() -> connection.setText(i18n.text(catalogue.isEmpty()?"noCatalogue":"cached")));
+            }
+        });
+    }
+    private void refreshHistory(){
+        if(listeningList!=null)listeningList.getItems().setAll(store.history());
+        if(readingList!=null)readingList.getItems().setAll(store.readings());
+        if(bookmarkList!=null)bookmarkList.getItems().setAll(store.bookmarks());
+    }
+    private boolean isDark(){return "dark".equals(store.getPreference("theme","light"));}
+    private void applyTheme(){root.getStyleClass().remove("dark");if(isDark())root.getStyleClass().add("dark");}
+    private Button button(String key,Runnable action){Button b=new Button(i18n.text(key));b.setOnAction(e -> action.run());return b;}
+    private Label label(String key){Label l=new Label(i18n.text(key));l.getStyleClass().add("section-title");return l;}
+    private Label wrapped(String key){Label l=new Label(i18n.text(key));l.setWrapText(true);l.getStyleClass().add("muted");return l;}
+    private Tab tab(String key,Node content){return new Tab(i18n.text(key),content);}
+    private String recitationName(Recitation r){return r.name(i18n.arabic())+" · "+i18n.text(r.style());}
+    private String date(long time){return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(i18n.locale()).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
+    private void message(String key){if(notice!=null)notice.setText(i18n.text(key));}
+    private void fx(Runnable work){Platform.runLater(() -> {if(!closing)work.run();});}
+    private boolean confirm(String message){
+        Alert dialog=new Alert(Alert.AlertType.CONFIRMATION);dialog.initOwner(stage);
+        dialog.setTitle(i18n.text("confirm"));dialog.setHeaderText(null);dialog.setContentText(message);
+        var yes=new ButtonType(i18n.text("ok"),ButtonBar.ButtonData.OK_DONE);
+        var no=new ButtonType(i18n.text("cancel"),ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getButtonTypes().setAll(yes,no);dialog.getDialogPane().setNodeOrientation(root.getNodeOrientation());
+        return dialog.showAndWait().orElse(no)==yes;
+    }
+    private double numberPreference(String key,double fallback,double min,double max){
+        try{double v=Double.parseDouble(store.getPreference(key,Double.toString(fallback)));return Double.isFinite(v)?Math.clamp(v,min,max):fallback;}
+        catch(NumberFormatException e){return fallback;}
+    }
+    private static String normalize(String value){
+        return Normalizer.normalize(value,Normalizer.Form.NFKD).replaceAll("\\p{M}","").replace("ـ","")
+                .replace('أ','ا').replace('إ','ا').replace('آ','ا').toLowerCase(Locale.ROOT).trim();
+    }
+    @Override public void stop(){
+        closing=true;
+        if(autosave!=null)autosave.stop();
+        if(catalogueRequest!=null)catalogueRequest.cancel(true);
+        if(selectionRequest!=null)selectionRequest.cancel(true);
+        savePosition();
+        if(player!=null)player.close();
+        if(manager!=null)manager.close();
+        io.shutdownNow();
+        try{io.awaitTermination(5,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{if(store!=null)store.close();}catch(Exception e){e.printStackTrace();}
+        try{if(appLock!=null)appLock.release();if(lockChannel!=null)lockChannel.close();}catch(IOException e){e.printStackTrace();}
+    }
 }

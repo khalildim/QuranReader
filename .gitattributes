@@ -1,0 +1,5 @@
+# Preserve the publisher's exact bytes: QuranText verifies this file's SHA-256.
+src/main/resources/data/quran-uthmani.txt -text
+*.ttf -text
+*.ico -text
+*.png -text
