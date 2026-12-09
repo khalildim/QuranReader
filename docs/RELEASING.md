@@ -1,8 +1,7 @@
 # Publishing and updates
 
-The configured release destination is `khalildim/QuranReader`. It must be a public
-GitHub repository for anonymous users to download updates. Configuration alone
-does not create or publish that repository. Review the files before the initial
+The public release destination is [khalildim/QuranReader](https://github.com/khalildim/QuranReader).
+Keep it public so anonymous users can download updates. Review files before each
 push: do not upload personal notes, local databases, downloaded audio or credentials.
 GitHub Actions overrides the update destination with the repository running the
 release workflow, so forks do not point to the original owner's releases.

@@ -5,6 +5,7 @@ target/
 .kotlin
 
 ### IntelliJ IDEA ###
+.idea/
 .idea/modules.xml
 .idea/jarRepositories.xml
 .idea/compiler.xml
@@ -37,3 +38,23 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Local notes, generated output and application data ###
+/note
+*.log
+*.exe
+*.msi
+*.zip
+*.mp3
+*.part
+*.db
+*.db-wal
+*.db-shm
+
+### Local credentials and signing material ###
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key

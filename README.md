@@ -6,6 +6,10 @@ are available from the header.
 
 ## Use the Windows application
 
+Download the Windows setup or portable ZIP from
+[GitHub Releases](https://github.com/khalildim/QuranReader/releases/latest).
+No GitHub account is needed to download a public release.
+
 Run `QuranReader-2.1.0-Setup.exe` for a normal per-user Windows installation.
 Alternatively, use the portable ZIP:
 
