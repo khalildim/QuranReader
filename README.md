@@ -18,6 +18,18 @@ Java is included; users do not need to install a JDK.
 5. Double-click an ayah (or select it and press Enter) to jump to it when timing
    data is available. Follow recitation scrolls to the highlighted ayah.
 
+The **On this device** selector lists only reciters with at least one completed
+surah download, along with their downloaded surah count. Choosing a reciter opens
+the current surah if it is downloaded, otherwise the most recently listened-to
+downloaded surah, or their first downloaded surah. A check mark in the surah list
+identifies downloaded recordings for the selected reciter.
+
+The **Suggestions** tab saves a local draft and prepares an email addressed to
+\`khalildimassi09@gmail.com\`. Continue in email opens the user's email application;
+the user reviews and sends the message there. If no email app is configured, Copy
+message and address works with webmail. The app does not send emails itself or
+store email credentials.
+
 Downloads can be paused, resumed, retried and removed. Interrupted downloads
 reopen paused after a restart. Removing audio preserves history and bookmarks.
 Download sizes are displayed when the server reports them. The app uses one
@@ -120,13 +132,23 @@ In IntelliJ, reload the Maven project and select JDK 25. Run
 # Build, test and package a portable Windows distribution with bundled runtime
 .\scripts\package-windows.ps1
 
-# Additionally build an installer if a compatible WiX toolset is available
+# Build a setup EXE (also requires .NET SDK 9+ and internet on first build)
 .\scripts\package-windows.ps1 -Installer
+
+# Create just the setup from an existing application image
+.\scripts\build-installer.ps1
 ```
 
 Outputs are in `target/distribution`. Packaging uses
 [JDK jpackage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html).
-The ZIP includes a SHA-256 sidecar. Packages are unsigned.
+The ZIP and setup EXE include SHA-256 sidecars. Packages are unsigned.
+The installer script provisions pinned WiX 5.0.2 and its UI/utility extensions
+under \`target/tools\`. Installation is per-user under
+\`%LOCALAPPDATA%\\Programs\\QuranReader\` by default, with Start Menu/desktop shortcut
+options and Windows uninstall support. Application data stays separately in
+\`%LOCALAPPDATA%\\QuranReader\`; uninstalling the app preserves downloaded audio and
+reading/listening history. The setup includes Java and JavaFX, so end users need
+neither Java nor .NET to use the app.
 A Windows GitHub Actions workflow verifies and packages the app on pushes and PRs.
 
 ## Code structure

@@ -57,6 +57,7 @@
 .button.primary { -fx-background-color: #276b50; -fx-text-fill: white; -fx-font-weight: bold; }
 .button.primary:hover { -fx-background-color: #368662; }
 .text-field { -fx-background-radius: 7; -fx-padding: 9 11; -fx-text-fill: -ink; -fx-prompt-text-fill: -muted; }
+.text-area { -fx-text-fill: -ink; -fx-prompt-text-fill: -muted; -fx-control-inner-background: -paper; }
 .combo-box { -fx-background-radius: 7; -fx-padding: 4; }
 .tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: -paper; }
 .tab-pane .tab { -fx-background-color: -paper; -fx-padding: 10 17; }

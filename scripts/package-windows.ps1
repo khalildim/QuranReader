@@ -61,8 +61,7 @@ try {
         ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($archive))" } |
         Set-Content -LiteralPath "$archive.sha256" -Encoding ASCII
     if ($Installer) {
-        & $jpackage --type exe --name QuranReader --app-version $version --app-image $image --dest $distribution --win-per-user-install --win-menu --win-shortcut --win-dir-chooser --win-upgrade-uuid '9ee505a0-f51c-4c33-9ef0-f289fc7b7927'
-        if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed. Install a WiX version supported by your JDK; the portable ZIP is already available.' }
+        & (Join-Path $PSScriptRoot 'build-installer.ps1')
     }
     Write-Output "Application: $(Join-Path $image 'QuranReader.exe')"
     Write-Output "Portable ZIP: $archive"

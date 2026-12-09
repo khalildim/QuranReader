@@ -15,12 +15,18 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Verify and package
+      - name: Set up installer SDK
+        # Installer build tools are local to target/tools.
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify and package installer
         shell: pwsh
-        run: ./scripts/package-windows.ps1
+        run: ./scripts/package-windows.ps1 -Installer
       - uses: actions/upload-artifact@v4
         with:
           name: QuranReader-windows-x64
           path: |
             target/distribution/*.zip
+            target/distribution/*-Setup.exe
             target/distribution/*.sha256
