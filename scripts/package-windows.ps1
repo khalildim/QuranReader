@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([switch]$SkipBuild, [switch]$Installer)
+param([switch]$SkipBuild, [switch]$Installer,
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')][string]$DistributionName = 'distribution')
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $buildRoot = Join-Path $projectRoot 'target'
@@ -12,7 +13,7 @@ if (-not (Test-Path -LiteralPath $jpackage)) { throw 'Set JAVA_HOME to a Windows
 $version = [string]$pom.project.version
 $jarName = "quranreader-$version.jar"
 $staging = Join-Path $buildRoot 'package-input'
-$distribution = Join-Path $buildRoot 'distribution'
+$distribution = Join-Path $buildRoot $DistributionName
 $image = Join-Path $distribution 'QuranReader'
 function Clear-BuildDirectory([string]$path) {
     $resolved = [IO.Path]::GetFullPath($path)
@@ -61,7 +62,7 @@ try {
         ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($archive))" } |
         Set-Content -LiteralPath "$archive.sha256" -Encoding ASCII
     if ($Installer) {
-        & (Join-Path $PSScriptRoot 'build-installer.ps1')
+        & (Join-Path $PSScriptRoot 'build-installer.ps1') -DistributionName $DistributionName
     }
     Write-Output "Application: $(Join-Path $image 'QuranReader.exe')"
     Write-Output "Portable ZIP: $archive"

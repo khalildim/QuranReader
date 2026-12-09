@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param()
+param([ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')][string]$DistributionName = 'distribution')
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $buildRoot = Join-Path $projectRoot 'target'
-$distribution = Join-Path $buildRoot 'distribution'
+$distribution = Join-Path $buildRoot $DistributionName
 $image = Join-Path $distribution 'QuranReader'
 [xml]$pom = Get-Content -LiteralPath (Join-Path $projectRoot 'pom.xml')
 $version = [string]$pom.project.version

@@ -6,7 +6,6 @@ import javafx.geometry.*;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
-import javafx.scene.text.Font;
 import javafx.util.StringConverter;
 import org.quranreader.SurahPlayer;
 import org.quranreader.data.QuranText;
@@ -48,28 +47,24 @@ public final class ReaderPane extends BorderPane {
         verses.setId("verse-list");verses.getStyleClass().add("verse-list");
         verses.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         verses.setCellFactory(view -> new ListCell<>() {
-            private final Label text=new Label(),number=new Label();
-            private final HBox row=new HBox(18,number,text);
+            private final QuranVerseView row=new QuranVerseView();
             {
-                text.setWrapText(true);text.setMinWidth(0);text.setMaxWidth(Double.MAX_VALUE);
-                // JavaFX mirrors horizontal alignment in an RTL parent.
-                text.setAlignment(Pos.CENTER_LEFT);text.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
-                HBox.setHgrow(text,Priority.ALWAYS);
-                text.setPrefWidth(0);
                 prefWidthProperty().bind(verses.widthProperty().subtract(54));
-                row.prefWidthProperty().bind(verses.widthProperty().subtract(76));
-                text.getStyleClass().add("quran-text");
-                number.getStyleClass().add("ayah-number");number.setMinWidth(40);number.setAlignment(Pos.CENTER);
-                row.setAlignment(Pos.CENTER_LEFT);row.setPadding(new Insets(4,10,4,10));
+                row.prefWidthProperty().bind(widthProperty().subtract(22));
+                row.maxWidthProperty().bind(row.prefWidthProperty());
                 setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            }
+            @Override protected double computePrefHeight(double width) {
+                if(isEmpty())return super.computePrefHeight(width);
+                double available=(width>0?width:getWidth())-getInsets().getLeft()-getInsets().getRight();
+                return row.prefHeight(Math.max(120,available))+getInsets().getTop()+getInsets().getBottom();
             }
             @Override protected void updateItem(QuranText.Verse value,boolean empty) {
                 super.updateItem(value,empty);
                 pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("reciting"),
                         !empty&&value!=null&&value.ayah()==player.ayahProperty().get());
                 if(empty||value==null){setGraphic(null);setAccessibleText(null);return;}
-                text.setText(value.text());text.setFont(Font.font("Amiri Quran",ReaderPane.this.fontSize));
-                number.setText(Integer.toString(value.ayah()));
+                row.verse(value.ayah(),value.text(),ReaderPane.this.fontSize);
                 setAccessibleText(i18n.text("ayah",value.ayah())+" "+value.text());
                 setGraphic(row);
             }

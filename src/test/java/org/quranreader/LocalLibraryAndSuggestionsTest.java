@@ -1,13 +1,10 @@
 package org.quranreader;
 
 import static org.junit.jupiter.api.Assertions.*;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.quranreader.data.*;
 import org.quranreader.model.*;
-import org.quranreader.ui.SuggestionEmail;
 
 class LocalLibraryAndSuggestionsTest {
     private static Recitation recitation(String code) {
@@ -43,19 +40,4 @@ class LocalLibraryAndSuggestionsTest {
         assertEquals(List.of(freshA,b),merged);
     }
 
-    @Test void suggestionEncodingPreservesArabicAndKeepsSpecialCharactersInsideBody() {
-        String draft="اقتراح جديد & تحسين\n?bcc=someone@example.com # + 100%";
-        var uri=SuggestionEmail.compose(draft);
-        assertEquals("mailto",uri.getScheme());
-        assertTrue(uri.toString().startsWith("mailto:khalildimassi09@gmail.com?subject="));
-        assertEquals(1,uri.toString().chars().filter(c -> c=='&').count());
-        String body=uri.toString().split("&body=",2)[1];
-        assertEquals(draft.replace("\n","\r\n"),URLDecoder.decode(body,StandardCharsets.UTF_8));
-    }
-
-    @Test void emptyAndOversizedSuggestionsCannotBeSubmitted() {
-        assertThrows(IllegalArgumentException.class,() -> SuggestionEmail.compose("  "));
-        assertThrows(IllegalArgumentException.class,() -> SuggestionEmail.compose("x".repeat(2001)));
-        assertNotNull(SuggestionEmail.compose("x".repeat(2000)));
-    }
 }

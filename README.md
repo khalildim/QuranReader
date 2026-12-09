@@ -6,7 +6,10 @@ are available from the header.
 
 ## Use the Windows application
 
-Extract the entire `QuranReader-2.0.0-windows-x64.zip` and open
+Run `QuranReader-2.1.0-Setup.exe` for a normal per-user Windows installation.
+Alternatively, use the portable ZIP:
+
+Extract the entire `QuranReader-2.1.0-windows-x64.zip` and open
 `QuranReader/QuranReader.exe`. Keep the adjacent `app` and `runtime` folders.
 Java is included; users do not need to install a JDK.
 
@@ -24,11 +27,16 @@ the current surah if it is downloaded, otherwise the most recently listened-to
 downloaded surah, or their first downloaded surah. A check mark in the surah list
 identifies downloaded recordings for the selected reciter.
 
-The **Suggestions** tab saves a local draft and prepares an email addressed to
-\`khalildimassi09@gmail.com\`. Continue in email opens the user's email application;
-the user reviews and sends the message there. If no email app is configured, Copy
-message and address works with webmail. The app does not send emails itself or
-store email credentials.
+The **Suggestions** tab saves a local draft and sends directly through Web3Forms
+when the user presses Send. It requires internet access, hides the destination
+email, and does not include reading history or credentials. Failed requests keep
+the draft. There are no automatic retries that could send duplicate messages.
+
+**Settings → App updates** checks public GitHub releases and downloads newer
+versions automatically by default. Downloads are verified by size and SHA-256;
+users choose when to open the installer. Checks never block offline reading.
+The configured repository must be published before updates are available. See
+[Publishing and updates](docs/RELEASING.md) for the draft-release workflow.
 
 Downloads can be paused, resumed, retried and removed. Interrupted downloads
 reopen paused after a restart. Removing audio preserves history and bookmarks.
@@ -50,6 +58,7 @@ Natural pauses in the original recitation remain.
 - Reading position is separate from listening position. Click/scroll to retain a
   reading location; explicitly choose Mark surah as read for completion.
 - Bookmarks, separate reading/listening histories, adjustable Quran font size.
+- Complete ayahs wrap and grow vertically at every supported window/font size.
 - Optional automatic continuation to the next downloaded surah.
 - Search surahs by number, English or Arabic name, and reciters in either language.
 
@@ -94,6 +103,7 @@ audio/<reciter>_rN/         full-surah MP3s
   001-original.mp3
   002-original.mp3.part    resumable incomplete file
   ...part.properties       server validator for safe resumption
+updates/                   verified installers downloaded from GitHub Releases
 app.lock                   prevents concurrent access by a second app instance
 ```
 
@@ -143,10 +153,10 @@ Outputs are in `target/distribution`. Packaging uses
 [JDK jpackage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html).
 The ZIP and setup EXE include SHA-256 sidecars. Packages are unsigned.
 The installer script provisions pinned WiX 5.0.2 and its UI/utility extensions
-under \`target/tools\`. Installation is per-user under
-\`%LOCALAPPDATA%\\Programs\\QuranReader\` by default, with Start Menu/desktop shortcut
+under `target/tools`. Installation is per-user under
+`%LOCALAPPDATA%\Programs\QuranReader` by default, with Start Menu/desktop shortcut
 options and Windows uninstall support. Application data stays separately in
-\`%LOCALAPPDATA%\\QuranReader\`; uninstalling the app preserves downloaded audio and
+`%LOCALAPPDATA%\QuranReader`; uninstalling the app preserves downloaded audio and
 reading/listening history. The setup includes Java and JavaFX, so end users need
 neither Java nor .NET to use the app.
 A Windows GitHub Actions workflow verifies and packages the app on pushes and PRs.

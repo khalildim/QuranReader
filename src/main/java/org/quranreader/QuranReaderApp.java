@@ -48,6 +48,9 @@ public final class QuranReaderApp extends Application {
     private ComboBox<Recitation> localReciters;
     private TextField findReciter;
     private SuggestionsPane suggestions;
+    private FeedbackController feedback;
+    private UpdateController updates;
+    private UpdatesPane updatesPane;
     private ListView<QuranText.Surah> surahs;
     private Label notice,connection;
     private Recitation selectedRecitation;
@@ -77,6 +80,8 @@ public final class QuranReaderApp extends Application {
             }
             i18n=new I18n(store.getPreference("language","ar"));
             api=new Mp3QuranClient(store);player=new SurahPlayer();
+            feedback=new FeedbackController(store,new FeedbackClient(AppInfo.feedbackKey(),AppInfo.version()),io);
+            updates=new UpdateController(store,paths,io);
             player.speed(numberPreference("speed",1,.5,2));
             downloads.putAll(store.downloads().stream().collect(java.util.stream.Collectors.toMap(Download::key,Function.identity())));
             manager=new DownloadManager(store,paths,api,quran,d -> fx(() -> onDownload(d)));
@@ -106,6 +111,7 @@ public final class QuranReaderApp extends Application {
             stage.setMinWidth(980);stage.setMinHeight(720);stage.show();
             prepareSelection(false);
             refreshCatalogue();
+            updates.start();
             autosave=new Timeline(new KeyFrame(Duration.seconds(5),e -> savePosition()));
             autosave.setCycleCount(Timeline.INDEFINITE);autosave.play();
         } catch(Exception e) {
@@ -117,7 +123,8 @@ public final class QuranReaderApp extends Application {
 
     private void buildScene() {
         int selectedTab=tabs==null?0:tabs.getSelectionModel().getSelectedIndex();
-        if(suggestions!=null)suggestions.flush();
+        if(suggestions!=null)suggestions.close();
+        if(updatesPane!=null)updatesPane.close();
         syncing=true;
         root=new BorderPane();root.getStyleClass().add("app-root");
         root.setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
@@ -131,7 +138,11 @@ public final class QuranReaderApp extends Application {
         });
         Button theme=new Button(i18n.text(isDark()?"light":"dark"));theme.setId("theme");
         theme.setOnAction(e -> {store.setPreference("theme",isDark()?"light":"dark");applyTheme();theme.setText(i18n.text(isDark()?"light":"dark"));});
-        HBox brandRow=new HBox(14,new VBox(4,brand,tagline),space,theme,language);brandRow.setAlignment(Pos.CENTER_LEFT);
+        Button updateNotice=new Button(i18n.text("updatesReady"));
+        updateNotice.visibleProperty().bind(updates.stateProperty().isEqualTo(UpdateController.State.READY));
+        updateNotice.managedProperty().bind(updateNotice.visibleProperty());
+        updateNotice.setOnAction(e -> tabs.getSelectionModel().select(4));
+        HBox brandRow=new HBox(14,new VBox(4,brand,tagline),space,updateNotice,theme,language);brandRow.setAlignment(Pos.CENTER_LEFT);
         findReciter=new TextField();findReciter.setPromptText(i18n.text("searchReciter"));findReciter.setPrefWidth(200);findReciter.setId("reciter-search");
         reciters=new ComboBox<>();reciters.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(reciters,Priority.ALWAYS);
         reciters.setId("reciter-choice");reciters.setAccessibleText(i18n.text("reciter"));
@@ -197,7 +208,7 @@ public final class QuranReaderApp extends Application {
         });
         library.recitation(selectedRecitation);
         tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        suggestions=new SuggestionsPane(i18n,store,io);
+        suggestions=new SuggestionsPane(i18n,feedback);
         tabs.getTabs().addAll(tab("read",reader),tab("library",library),tab("history",historyPane()),tab("bookmarks",bookmarksPane()),tab("settings",settingsPane()),tab("suggestions",suggestions));
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,old,value) -> {
             if(value.intValue()==2||value.intValue()==3){savePosition();refreshHistory();}
@@ -316,8 +327,14 @@ public final class QuranReaderApp extends Application {
                 dialog.getDialogPane().setContent(area);dialog.getDialogPane().getButtonTypes().add(new ButtonType(i18n.text("close"),ButtonBar.ButtonData.CANCEL_CLOSE));dialog.showAndWait();
             }catch(IOException e){message("loadError");}
         });
-        VBox box=new VBox(14,label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
-                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license,label("aboutVersion"));
+        updatesPane=new UpdatesPane(i18n,updates,() -> {
+            if(confirm(i18n.text("updatesInstallConfirm")))updates.install(file -> {
+                try { savePosition(); feedback.flush(); new ProcessBuilder(file.toString()).start(); Platform.exit(); }
+                catch(IOException failure) { throw new UncheckedIOException(failure); }
+            });
+        });
+        VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
+                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license);
         box.setPadding(new Insets(26));box.setMaxWidth(850);
         ScrollPane scroll=new ScrollPane(box);scroll.setFitToWidth(true);return scroll;
     }
@@ -486,7 +503,10 @@ public final class QuranReaderApp extends Application {
         if(autosave!=null)autosave.stop();
         if(catalogueRequest!=null)catalogueRequest.cancel(true);
         if(selectionRequest!=null)selectionRequest.cancel(true);
-        if(suggestions!=null)suggestions.flush();
+        if(suggestions!=null)suggestions.close();
+        if(feedback!=null)feedback.close();
+        if(updates!=null)updates.close();
+        if(updatesPane!=null)updatesPane.close();
         savePosition();
         if(player!=null)player.close();
         if(manager!=null)manager.close();
