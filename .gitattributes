@@ -3,3 +3,4 @@ src/main/resources/data/quran-uthmani.txt -text
 *.ttf -text
 *.ico -text
 *.png -text
+src/main/resources/data/tafsir-muyassar.zip -text

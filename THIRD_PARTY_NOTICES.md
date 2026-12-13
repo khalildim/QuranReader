@@ -20,6 +20,37 @@ startup, alongside verse ordering and counts. Text must not be edited, normalize
 or corrected in place. Source updates require review and corresponding integrity
 test updates. The app links to Tanzil in Settings.
 
+## Tafsir: Al-Tafsir al-Muyassar (Arabic)
+
+Published by the King Fahd Glorious Quran Printing Complex, as attributed by
+QuranEnc.com. Digital provider: QuranEnc.com, key `arabic_moyassar`, edition
+**1.0.1, 9 November 2026**, retrieved 13 December 2026 directly over HTTPS.
+
+Source: https://quranenc.com/en/browse/arabic_moyassar
+API: https://quranenc.com/en/home/api/
+Reuse terms: https://quranenc.com/en/home/about/
+
+`src/main/resources/data/tafsir-muyassar.zip` contains all 114 original API
+responses, unchanged, including their text, footnotes and reference fields. It
+also retains the publisher attribution/version card, the complete source terms
+page and a retrieval manifest. No tafsir is generated, summarized or translated
+by the application. Tafsir is displayed separately from the Tanzil Quran text.
+
+QuranEnc permits downloading and republication subject to preserving content,
+crediting publisher and source, stating the edition, retaining transcript
+information, notifying the source of notes, updating to its latest edition and
+avoiding inappropriate advertisements. The app displays attribution and edition,
+links each ayah to the provider for review/corrections, and contains no ads.
+See the retained `terms.html` for the provider's full wording.
+
+Archive SHA-256:
+`11fa38f301febeb6fcaa98f22c3775d7abd8b10fef38b9aace611a16d2303ea8`
+
+`TafsirText.java` pins this digest and validates all 6,236 references and per-surah
+checksums before displaying any commentary. These are provenance and data
+integrity checks, not an independent scholarly certification of every passage.
+Review the provider edition before every release; see `docs/TAFSIR.md`.
+
 ## Font
 
 Amiri Quran, copyright the Amiri Project Authors. SIL Open Font License 1.1.

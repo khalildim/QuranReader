@@ -17,6 +17,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.quranreader.data.QuranText;
+import org.quranreader.data.TafsirText;
 import org.quranreader.data.Store;
 import org.quranreader.net.FeedbackClient;
 import org.quranreader.ui.*;
@@ -90,14 +91,52 @@ class ReaderLayoutTest {
             }
         });
     }
+    @Test void offlineTafsirWrapsAndNavigatesWithoutChangingItsTextInEitherLanguageOrTheme() throws Exception {
+        var quran=new QuranText();var tafsir=new TafsirText(quran);
+        fx(()->{
+            for(String language:new String[]{"ar","en"})for(boolean dark:new boolean[]{false,true}) {
+                var selected=new AtomicInteger(282);var link=new AtomicReference<String>();
+                var pane=new TafsirPane(new I18n(language),tafsir,quran.surah(2),282,48,selected::set,link::set);
+                var root=new StackPane(pane);var scene=new Scene(root,800,650);
+                scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+                if(dark)root.getStyleClass().add("dark");
+                double wide=0;
+                for(double width:new double[]{800,420}) {
+                    root.resize(width,650);root.applyCss();root.layout();
+                    var text=(Label)pane.lookup("#tafsir-text");
+                    assertEquals(tafsir.entry(2,282).text(),text.getText());
+                    assertTrue(text.getWidth()<width,"Tafsir must fit horizontally");
+                    assertTrue(text.getHeight()>=text.prefHeight(text.getWidth())-1,"Full explanation must fit its scrollable content");
+                    if(width==800)wide=text.getHeight();else assertTrue(text.getHeight()>wide,"Narrow text must wrap to more lines");
+                }
+                var verseSection=(TitledPane)pane.lookup("#tafsir-verse-section");
+                assertFalse(verseSection.isExpanded(),"Show the explanation immediately, even for long ayahs");
+                verseSection.setExpanded(true);root.applyCss();root.layout();
+                var verse=(Label)pane.lookup("#tafsir-verse");
+                assertEquals(quran.surah(2).verses().get(281).text(),verse.getText());
+                assertTrue(verse.getHeight()>=verse.prefHeight(verse.getWidth())-1,"Expanded ayah must not clip");
+                ((Button)pane.lookup("#tafsir-next")).fire();assertEquals(283,selected.get());
+                assertEquals(tafsir.entry(2,283).text(),((Label)pane.lookup("#tafsir-text")).getText());
+                ((Button)pane.lookup("#tafsir-previous")).fire();assertEquals(282,selected.get());
+                var edge=new TafsirPane(new I18n(language),tafsir,quran.surah(114),1,32,selected::set,link::set);
+                root.getChildren().setAll(edge);root.applyCss();root.layout();
+                assertTrue(((Button)edge.lookup("#tafsir-previous")).isDisabled());
+                for(int n=2;n<=6;n++)((Button)edge.lookup("#tafsir-next")).fire();
+                assertTrue(((Button)edge.lookup("#tafsir-next")).isDisabled());assertEquals(6,selected.get());
+                assertEquals(tafsir.entry(114,6).text(),((Label)edge.lookup("#tafsir-text")).getText());
+            }
+        });
+    }
     @Test void actualVirtualizedReaderAllocatesFullHeightAfterResizeAndFontChanges() throws Exception {
         var quran=new QuranText();
         fx(()->{
             var player=new SurahPlayer();
+            var requestedTafsir=new AtomicReference<String>();
             var actions=new ReaderPane.Actions(){
                 public void download(){} public void previous(){} public void next(){}
                 public void reading(int s,int a){} public void bookmark(int s,int a){}
                 public void markRead(int s){} public void setting(String k,String v){}
+                public void tafsir(int s,int a){requestedTafsir.set(s+":"+a);}
             };
             var reader=new ReaderPane(new I18n("ar"),player,actions,32,true,1);
             var root=new StackPane(reader);root.getStyleClass().add("app-root");
@@ -105,6 +144,7 @@ class ReaderLayoutTest {
             var scene=new Scene(root,900,900);
             scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
             reader.show(quran.surah(2),"Test",282);
+            ((Button)reader.lookup("#open-tafsir")).fire();assertEquals("2:282",requestedTafsir.get());
             root.applyCss();root.layout();
             var list=(ListView<?>)reader.lookup("#verse-list");
             for(double font:new double[]{32,48})for(double width:new double[]{1400,600,900}) {

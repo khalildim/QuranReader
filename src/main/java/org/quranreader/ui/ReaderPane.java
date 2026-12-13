@@ -15,6 +15,7 @@ public final class ReaderPane extends BorderPane {
         void download(); void previous(); void next();
         void reading(int surah,int ayah); void bookmark(int surah,int ayah); void markRead(int surah);
         void setting(String key,String value);
+        void tafsir(int surah,int ayah);
     }
     private final I18n i18n;
     private final SurahPlayer player;
@@ -38,9 +39,11 @@ public final class ReaderPane extends BorderPane {
         subtitle.getStyleClass().add("muted");subtitle.setWrapText(true);
         var mark=button("markRead",() -> {if(surah!=null)actions.markRead(surah.number());});
         var bookmark=button("bookmark",() -> {if(surah!=null)actions.bookmark(surah.number(),selected);});
+        var tafsir=button("tafsir",() -> {if(surah!=null)actions.tafsir(surah.number(),selected);});
+        tafsir.setId("open-tafsir");
         follow=new CheckBox(i18n.text("follow"));follow.setSelected(followAudio);
         follow.setOnAction(e -> actions.setting("follow",Boolean.toString(follow.isSelected())));
-        FlowPane tools=new FlowPane(10,8,mark,bookmark,follow);
+        FlowPane tools=new FlowPane(10,8,mark,bookmark,tafsir,follow);
         VBox heading=new VBox(7,title,subtitle,tools);
         heading.setPadding(new Insets(16,24,12,24));
         setTop(heading);

@@ -35,6 +35,7 @@ public final class QuranReaderApp extends Application {
     private Store store;
     private AppPaths paths;
     private QuranText quran;
+    private TafsirText tafsir;
     private Mp3QuranClient api;
     private DownloadManager manager;
     private SurahPlayer player;
@@ -75,6 +76,8 @@ public final class QuranReaderApp extends Application {
             appLock=lockChannel.tryLock();
             if(appLock==null)throw new IOException("Quran Reader is already open for this data folder. / التطبيق مفتوح بالفعل.");
             store=new Store(paths.database());quran=new QuranText();
+            // A damaged tafsir must never be shown, but must not prevent Quran/audio use.
+            try {tafsir=new TafsirText(quran);} catch(IOException failure) {failure.printStackTrace();}
             try(var font= getClass().getResourceAsStream("/fonts/AmiriQuran-Regular.ttf")){
                 if(font==null||Font.loadFont(font,32)==null)throw new IOException("Quran font could not be loaded.");
             }
@@ -193,6 +196,7 @@ public final class QuranReaderApp extends Application {
             public void bookmark(int surah,int ayah){store.toggleBookmark(surah,ayah);message("bookmarkSaved");}
             public void markRead(int surah){store.reading(surah,quran.surah(surah).verses().size(),true);message("markedRead");}
             public void setting(String key,String value){store.setPreference(key,value);}
+            public void tafsir(int surah,int ayah){openTafsir(surah,ayah);}
         },numberPreference("fontSize",32,22,48),Boolean.parseBoolean(store.getPreference("follow","true")),numberPreference("speed",1,.5,2));
         library=new DownloadsPane(i18n,quran,downloads,new DownloadsPane.Actions(){
             public void download(int surah){enqueue(surah);}
@@ -221,6 +225,23 @@ public final class QuranReaderApp extends Application {
         scene.getStylesheets().setAll(Objects.requireNonNull(getClass().getResource("/org/quranreader/app.css")).toExternalForm());
         stage.setTitle(i18n.text("app"));applyTheme();syncing=false;
         showReader();refreshHistory();refreshLocalReciters();tabs.getSelectionModel().select(selectedTab);
+    }
+
+    private void openTafsir(int surah,int ayah) {
+        if(tafsir==null) {
+            var error=new Alert(Alert.AlertType.ERROR,i18n.text("tafsirUnavailable"));
+            error.initOwner(stage);error.setHeaderText(i18n.text("tafsir"));error.showAndWait();return;
+        }
+        var pane=new TafsirPane(i18n,tafsir,quran.surah(surah),ayah,numberPreference("fontSize",32,22,48),value -> {
+            reader.selectAyah(value);store.reading(surah,value,false);
+        },url -> getHostServices().showDocument(url));
+        var dialog=new Dialog<Void>();dialog.initOwner(stage);dialog.setTitle(i18n.text("tafsirTitle"));dialog.setResizable(true);
+        var container=dialog.getDialogPane();container.setContent(pane);
+        container.getStylesheets().setAll(stage.getScene().getStylesheets());if(isDark())container.getStyleClass().add("dark");
+        container.setNodeOrientation(root.getNodeOrientation());
+        container.setPrefSize(Math.min(850,stage.getWidth()-60),Math.min(760,stage.getHeight()-60));
+        container.getButtonTypes().add(new ButtonType(i18n.text("close"),ButtonBar.ButtonData.CANCEL_CLOSE));
+        dialog.showAndWait();
     }
 
     private VBox sidebar() {
@@ -319,6 +340,8 @@ public final class QuranReaderApp extends Application {
         Label credits=new Label(i18n.text("creditsText"));credits.setWrapText(true);
         Hyperlink tanzil=new Hyperlink(i18n.text("textSource"));tanzil.setOnAction(e -> getHostServices().showDocument("https://tanzil.net/docs/text_license"));
         Hyperlink mp3=new Hyperlink(i18n.text("audioSource"));mp3.setOnAction(e -> getHostServices().showDocument("https://www.mp3quran.net"));
+        Label tafsirCredit=new Label(i18n.text("tafsirTitle")+"\n"+i18n.text("tafsirAttribution",TafsirText.VERSION));tafsirCredit.setWrapText(true);
+        Hyperlink tafsirSource=new Hyperlink(i18n.text("tafsirTerms"));tafsirSource.setOnAction(e -> getHostServices().showDocument(TafsirText.TERMS));
         Button license=button("fontLicense",() -> {
             try(var input=getClass().getResourceAsStream("/licenses/Amiri-OFL.txt")){
                 var area=new TextArea(new String(Objects.requireNonNull(input).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
@@ -334,7 +357,7 @@ public final class QuranReaderApp extends Application {
             });
         });
         VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
-                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license);
+                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
         box.setPadding(new Insets(26));box.setMaxWidth(850);
         ScrollPane scroll=new ScrollPane(box);scroll.setFitToWidth(true);return scroll;
     }

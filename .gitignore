@@ -58,3 +58,4 @@ build/
 *.pfx
 *.p12
 *.key
+!src/main/resources/data/tafsir-muyassar.zip

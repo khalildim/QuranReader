@@ -10,10 +10,10 @@ Download the Windows setup or portable ZIP from
 [GitHub Releases](https://github.com/khalildim/QuranReader/releases/latest).
 No GitHub account is needed to download a public release.
 
-Run `QuranReader-2.1.0-Setup.exe` for a normal per-user Windows installation.
+Run the release's `QuranReader-<version>-Setup.exe` for a normal per-user Windows installation.
 Alternatively, use the portable ZIP:
 
-Extract the entire `QuranReader-2.1.0-windows-x64.zip` and open
+Extract the entire `QuranReader-<version>-windows-x64.zip` and open
 `QuranReader/QuranReader.exe`. Keep the adjacent `app` and `runtime` folders.
 Java is included; users do not need to install a JDK.
 
@@ -35,6 +35,14 @@ The **Suggestions** tab saves a local draft and sends directly through Web3Forms
 when the user presses Send. It requires internet access, hides the destination
 email, and does not include reading history or credentials. Failed requests keep
 the draft. There are no automatic retries that could send duplicate messages.
+
+From version 2.2.0, select an ayah and choose **Tafsir of selected ayah** to read
+**التفسير الميسر** offline. All 6,236 explanations are bundled from QuranEnc's
+edition 1.0.1, attributed to the King Fahd Glorious Quran Printing Complex.
+The view shows the selected ayah, its explanation, edition and source link, with
+previous/next ayah navigation. The tafsir remains Arabic in both interface
+languages. [Source verification and maintenance](docs/TAFSIR.md) documents the
+preserved original responses, reuse terms and integrity checks.
 
 **Settings → App updates** checks public GitHub releases and downloads newer
 versions automatically by default. Downloads are verified by size and SHA-256;
