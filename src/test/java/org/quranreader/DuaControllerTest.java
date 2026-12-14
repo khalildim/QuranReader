@@ -1,0 +1,74 @@
+package org.quranreader;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.nio.file.Path;
+import java.util.*;
+import javafx.util.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.quranreader.data.*;
+import org.quranreader.ui.*;
+
+class DuaControllerTest {
+    @TempDir Path temp;
+    private static final class Timer implements DuaController.Scheduler {
+        Runnable task;Duration delay;int scheduled;
+        public void schedule(Duration delay,Runnable action){this.delay=delay;task=action;scheduled++;}
+        public void cancel(){task=null;}
+        void fire(){var action=task;task=null;if(action!=null)action.run();}
+    }
+    private static final class Popup implements DuaPopup {
+        List<Content> shown=new ArrayList<>();boolean closed,hovered;int hidden;
+        public void show(Content content){shown.add(content);}
+        public void hide(){hidden++;}
+        public void close(){closed=true;}
+        public boolean isHovered(){return hovered;}
+    }
+    @Test void oneScheduleRotatesWithoutBurstsAndRespectsChangesAndShutdown() throws Exception {
+        try(var store=new Store(temp.resolve("library.db"))) {
+            var library=new DuaLibrary(store,new QuranText());library.settings(true,5,12);
+            var timer=new Timer();var popup=new Popup();
+            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->true);
+            controller.start();controller.start();assertEquals(1,timer.scheduled);assertEquals(Duration.minutes(5),timer.delay);assertTrue(popup.shown.isEmpty());
+            timer.fire();assertEquals(1,popup.shown.size());assertEquals(library.state().entries().getFirst().text(),popup.shown.getFirst().text());
+            timer.fire();assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());
+            assertEquals(12,popup.shown.getLast().seconds());assertTrue(popup.shown.getLast().dark());
+            library.settings(true,9,20);controller.changed();assertEquals(Duration.minutes(9),timer.delay);assertTrue(popup.hidden>0);
+            Runnable stale=timer.task;controller.close();stale.run();assertNull(timer.task);assertTrue(popup.closed);assertEquals(2,popup.shown.size());
+        }
+    }
+    @Test void disabledAndEmptyListsDoNotScheduleAndPreviewDoesNotAdvanceTheSequence() throws Exception {
+        try(var store=new Store(temp.resolve("library.db"))) {
+            var library=new DuaLibrary(store,new QuranText());var timer=new Timer();var popup=new Popup();
+            var controller=new DuaController(library,popup,timer,()->new I18n("ar"),()->false);
+            controller.start();assertNull(timer.task);
+            controller.preview(library.state().entries().getFirst());assertEquals("",library.state().lastId());assertEquals(1,popup.shown.size());
+            assertTrue(popup.shown.getFirst().arabic());
+            library.settings(true,1,3);controller.changed();assertNotNull(timer.task);
+            for(var entry:List.copyOf(library.state().entries()))library.remove(entry.id());controller.changed();assertNull(timer.task);
+            controller.close();
+        }
+    }
+    @Test void displayFailurePausesUntilExplicitSettingsRetry() throws Exception {
+        try(var store=new Store(temp.resolve("library.db"))) {
+            var library=new DuaLibrary(store,new QuranText());library.settings(true,1,3);
+            var timer=new Timer();var popup=new Popup();
+            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->false);
+            controller.start();var pending=timer.task;controller.failed();assertNull(timer.task);pending.run();assertTrue(popup.shown.isEmpty());
+            assertEquals("duaError",controller.statusProperty().get());assertTrue(library.state().enabled());
+            controller.changed();assertNotNull(timer.task);controller.close();
+        }
+    }
+    @Test void hoveringDelaysNextReminderWithoutSkippingDuas() throws Exception {
+        try(var store=new Store(temp.resolve("library.db"))) {
+            var library=new DuaLibrary(store,new QuranText());library.settings(true,1,3);
+            var timer=new Timer();var popup=new Popup();
+            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->false);
+            controller.start();timer.fire();String previous=library.state().lastId();popup.hovered=true;
+            timer.fire();timer.fire();assertEquals(1,popup.shown.size());assertEquals(previous,library.state().lastId());assertEquals(Duration.seconds(1),timer.delay);
+            popup.hovered=false;timer.fire();assertEquals(2,popup.shown.size());
+            assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());assertEquals(Duration.minutes(1),timer.delay);
+            controller.close();
+        }
+    }
+}

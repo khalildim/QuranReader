@@ -56,6 +56,47 @@ Download sizes are displayed when the server reports them. The app uses one
 continuous MP3 per surah, avoiding the gaps introduced by switching ayah files.
 Natural pauses in the original recitation remain.
 
+## Desktop dua reminders (2.3.0)
+
+Open **Dua reminders / تذكيرات الدعاء**, enable reminders, choose an interval
+(1–1,440 minutes) and display duration (3–120 seconds), then save the settings.
+Reminders are off by default. The first scheduled reminder appears after one
+interval; Preview displays the selected entry immediately without advancing the
+rotation. The list runs in order, wraps at the end and remembers its position.
+
+The small silent rectangle appears near the bottom-right of the monitor with
+your pointer, even while the main app is minimized. It does not take keyboard
+focus. Click the dua to dismiss it, or let its timer expire. Hovering pauses the
+dismissal countdown; leaving resumes the remaining time. A scheduled next dua
+waits while you hover, without skipping entries. Long text scrolls.
+Keep Quran Reader running; closing the app stops reminders. This feature does
+not register the app to start with Windows.
+
+Use **Add your own dua / إضافة دعاء خاص بك** at the top of the reminders page,
+enter the text and an optional reference, then choose **Save dua / حفظ الدعاء**.
+You can edit, remove or reorder entries. New lists start with **30 Quran
+duas**, each using a complete, unmodified verse from the verified bundled Tanzil
+text. References: **3:8, 14:40, 14:41, 3:9, 3:53, 3:192–194, 10:86, 14:38,
+17:80, 18:10, 20:25–26, 21:89, 23:29, 23:97–98, 23:109, 23:118, 25:74,
+26:83–85, 28:24, 37:100, 40:8–9, 59:10 and 60:5**. Each reference is displayed.
+Existing nonempty lists receive the 27 newly included verses once when opening
+this version, preserving personal edits, order, timing and rotation position.
+Previously deleted starter verses stay removed; later restarts do not restore
+deleted entries. The saved catalog position tracks which additions were offered.
+Lists are limited to 200 entries; additions stop at that limit.
+Use **Add Quran duas / إضافة أدعية القرآن** to append missing
+entries without overwriting edits, changing their existing order or adding
+duplicates, including restoring verses you previously removed.
+Added or edited text is labelled
+personal and is not presented as an authenticated Quran/Hadith quotation.
+
+Your list, modifications, order, timing and rotation position are stored in the
+existing `%LOCALAPPDATA%/QuranReader/library.db`, outside the installation folder.
+Normal upgrades preserve this database. An intentionally emptied list stays
+empty; new app versions do not reseed or overwrite it. Invalid or newer-format
+dua data is retained for recovery rather than silently reset. No dua content is
+uploaded. Copy this local database with the app closed if you want a backup.
+
 ## Playback and reading
 
 - Play/pause, seeking, previous/next surah and timed ayah navigation.

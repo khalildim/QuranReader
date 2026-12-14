@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.quranreader.data.QuranText;
 import org.quranreader.data.TafsirText;
 import org.quranreader.data.Store;
+import org.quranreader.data.DuaLibrary;
 import org.quranreader.net.FeedbackClient;
 import org.quranreader.ui.*;
 
@@ -32,6 +33,69 @@ class ReaderLayoutTest {
     }
     private static void fx(Runnable work) throws Exception {
         FutureTask<Void> task=new FutureTask<>(work,null); Platform.runLater(task); task.get(20,TimeUnit.SECONDS);
+    }
+    @Test void personalDuaCanBeAddedThroughTheDialogAndSurvivesReopening() throws Exception {
+        for(String language:new String[]{"ar","en"}) {
+            Path file=temp.resolve("personal-"+language+".db");
+            try(var store=new Store(file)) {
+                var library=new DuaLibrary(store,new QuranText());
+                fx(()->{
+                    var popup=new DuaPopup(){public void show(Content c){}public void hide(){}public void close(){}};
+                    var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n(language),()->false);
+                    var pane=new DuasPane(new I18n(language),controller);var stage=new javafx.stage.Stage();
+                    stage.setScene(new Scene(pane,800,650));stage.show();pane.applyCss();pane.layout();
+                    var failure=new AtomicReference<Throwable>();
+                    try {
+                        var add=(Button)pane.lookup("#dua-add");var list=(ListView<?>)pane.lookup("#dua-list");
+                        assertTrue(add.localToScene(add.getBoundsInLocal()).getMaxY()<list.localToScene(list.getBoundsInLocal()).getMinY());
+                        Platform.runLater(()->{
+                            javafx.stage.Window dialog=null;
+                            try {
+                                dialog=javafx.stage.Window.getWindows().stream().filter(w->w!=stage&&w.getScene()!=null
+                                        &&w.getScene().lookup("#dua-editor-text")!=null).findFirst().orElseThrow();
+                                var scene=dialog.getScene();var save=(Button)scene.lookup("#dua-editor-save");
+                                assertTrue(save.isDisabled());
+                                ((TextArea)scene.lookup("#dua-editor-text")).setText("دعاء شخصي محفوظ");
+                                ((TextField)scene.lookup("#dua-editor-reference")).setText("ملاحظتي");
+                                assertFalse(save.isDisabled());save.fire();
+                            } catch(Throwable e){failure.set(e);}
+                            finally {
+                                for(var window:java.util.List.copyOf(javafx.stage.Window.getWindows()))
+                                    if(window instanceof javafx.stage.Stage owned&&owned.getOwner()==stage)owned.hide();
+                            }
+                        });
+                        add.fire();
+                        if(failure.get()!=null)throw new AssertionError("Personal dua dialog failed",failure.get());
+                        assertEquals(31,library.state().entries().size());
+                        assertEquals(library.state().entries().getLast(),list.getSelectionModel().getSelectedItem());
+                    } finally {stage.close();pane.close();controller.close();}
+                });
+            }
+            try(var reopened=new Store(file)) {
+                var library=new DuaLibrary(reopened,new QuranText());var entry=library.state().entries().getLast();
+                assertEquals("دعاء شخصي محفوظ",entry.text());assertEquals("ملاحظتي",entry.reference());assertFalse(library.isQuran(entry));
+            }
+        }
+    }
+    @Test void duaSettingsAndPersonalEditsSurvivePaneLanguageChanges() throws Exception {
+        try(var store=new Store(temp.resolve("duas.db"))) {
+            var library=new DuaLibrary(store,new QuranText());var shown=new AtomicReference<DuaPopup.Content>();
+            fx(()->{
+                var popup=new DuaPopup(){public void show(Content c){shown.set(c);}public void hide(){}public void close(){}};
+                var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n("ar"),()->false);
+                var pane=new DuasPane(new I18n("en"),controller);var root=new StackPane(pane);new Scene(root,800,850);root.applyCss();root.layout();
+                ((CheckBox)pane.lookup("#dua-enabled")).setSelected(true);
+                ((Spinner<?>)pane.lookup("#dua-interval")).getEditor().setText("17");
+                ((Spinner<?>)pane.lookup("#dua-duration")).getEditor().setText("23");
+                ((Button)pane.lookup("#dua-save-settings")).fire();
+                assertTrue(library.state().enabled());assertEquals(17,library.state().intervalMinutes());assertEquals(23,library.state().displaySeconds());
+                var entry=library.state().entries().getFirst();library.edit(entry.id(),"دعاء شخصي محفوظ","ملاحظتي");
+                pane.close();pane=new DuasPane(new I18n("ar"),controller);root.getChildren().setAll(pane);root.applyCss();root.layout();
+                assertTrue(((CheckBox)pane.lookup("#dua-enabled")).isSelected());
+                ((Button)pane.lookup("#dua-preview")).fire();assertEquals("دعاء شخصي محفوظ",shown.get().text());assertTrue(shown.get().source().contains("نص شخصي"));
+                pane.close();controller.close();
+            });
+        }
     }
     @Test void switchingLanguageDuringSubmissionKeepsOneRequestAndClearsDeliveredDraft() throws Exception {
         var server=HttpServer.create(new InetSocketAddress("localhost",0),0);

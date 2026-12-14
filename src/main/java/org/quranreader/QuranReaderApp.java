@@ -52,6 +52,8 @@ public final class QuranReaderApp extends Application {
     private FeedbackController feedback;
     private UpdateController updates;
     private UpdatesPane updatesPane;
+    private DuaController duas;
+    private DuasPane duasPane;
     private ListView<QuranText.Surah> surahs;
     private Label notice,connection;
     private Recitation selectedRecitation;
@@ -85,6 +87,11 @@ public final class QuranReaderApp extends Application {
             api=new Mp3QuranClient(store);player=new SurahPlayer();
             feedback=new FeedbackController(store,new FeedbackClient(AppInfo.feedbackKey(),AppInfo.version()),io);
             updates=new UpdateController(store,paths,io);
+            try {
+                var duaLibrary=new DuaLibrary(store,quran);
+                var popup=new DesktopDuaPopup(failure->fx(()->{if(duas!=null)duas.failed();}));
+                duas=new DuaController(duaLibrary,popup,DuaController.timer(),()->i18n,this::isDark);
+            } catch(RuntimeException failure){failure.printStackTrace();}
             player.speed(numberPreference("speed",1,.5,2));
             downloads.putAll(store.downloads().stream().collect(java.util.stream.Collectors.toMap(Download::key,Function.identity())));
             manager=new DownloadManager(store,paths,api,quran,d -> fx(() -> onDownload(d)));
@@ -115,6 +122,7 @@ public final class QuranReaderApp extends Application {
             prepareSelection(false);
             refreshCatalogue();
             updates.start();
+            if(duas!=null)duas.start();
             autosave=new Timeline(new KeyFrame(Duration.seconds(5),e -> savePosition()));
             autosave.setCycleCount(Timeline.INDEFINITE);autosave.play();
         } catch(Exception e) {
@@ -128,6 +136,7 @@ public final class QuranReaderApp extends Application {
         int selectedTab=tabs==null?0:tabs.getSelectionModel().getSelectedIndex();
         if(suggestions!=null)suggestions.close();
         if(updatesPane!=null)updatesPane.close();
+        if(duasPane!=null)duasPane.close();
         syncing=true;
         root=new BorderPane();root.getStyleClass().add("app-root");
         root.setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
@@ -214,6 +223,8 @@ public final class QuranReaderApp extends Application {
         tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         suggestions=new SuggestionsPane(i18n,feedback);
         tabs.getTabs().addAll(tab("read",reader),tab("library",library),tab("history",historyPane()),tab("bookmarks",bookmarksPane()),tab("settings",settingsPane()),tab("suggestions",suggestions));
+        if(duas!=null){duasPane=new DuasPane(i18n,duas);tabs.getTabs().add(tab("duas",duasPane));}
+        else tabs.getTabs().add(tab("duas",wrapped("duaDataError")));
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,old,value) -> {
             if(value.intValue()==2||value.intValue()==3){savePosition();refreshHistory();}
         });
@@ -523,6 +534,8 @@ public final class QuranReaderApp extends Application {
     }
     @Override public void stop(){
         closing=true;
+        if(duasPane!=null)duasPane.close();
+        if(duas!=null)duas.close();
         if(autosave!=null)autosave.stop();
         if(catalogueRequest!=null)catalogueRequest.cancel(true);
         if(selectionRequest!=null)selectionRequest.cancel(true);
