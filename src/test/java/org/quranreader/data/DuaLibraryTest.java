@@ -10,23 +10,23 @@ class DuaLibraryTest {
     @TempDir Path temp;
     private void saveLegacyState(Store store,DuaLibrary library) {
         var json=new com.google.gson.Gson().toJsonTree(library.state()).getAsJsonObject();
-        json.remove("catalogSize");store.setPreference(DuaLibrary.KEY,json.toString());
+        json.remove("catalogSize");json.remove("sunnahCatalogSize");store.setPreference(DuaLibrary.KEY,json.toString());
     }
     @Test void upgradesOriginalThreeVerseCatalogOnceWithoutOverwritingPersonalChanges() throws Exception {
         try(var store=new Store(temp.resolve("upgrade.db"))) {
             var library=new DuaLibrary(store,new QuranText());
-            for(var entry:List.copyOf(library.state().entries()).subList(3,30))library.remove(entry.id());
+            for(var entry:List.copyOf(library.state().entries()).subList(3,80))library.remove(entry.id());
             var removed=library.state().entries().get(1);library.remove(removed.id());
             library.edit(library.state().entries().getFirst().id(),"دعاء عدّلته بنفسي","ملاحظتي");
             var personal=library.add("دعاء شخصي محفوظ","");library.move(personal.id(),-1);
             library.settings(true,17,23);library.next();var before=library.state();saveLegacyState(store,library);
             var upgraded=new DuaLibrary(store,new QuranText());var after=upgraded.state();
-            assertEquals(before.entries().size()+27,after.entries().size());
+            assertEquals(before.entries().size()+77,after.entries().size());
             assertEquals(before.entries(),after.entries().subList(0,before.entries().size()));
             assertEquals(before.lastId(),after.lastId());assertTrue(after.enabled());
             assertEquals(17,after.intervalMinutes());assertEquals(23,after.displaySeconds());
             assertFalse(after.entries().stream().anyMatch(e->e.id().equals(removed.id())));
-            assertEquals(30,after.catalogSize());
+            assertEquals(30,after.catalogSize());assertEquals(50,after.sunnahCatalogSize());
             upgraded.remove(after.entries().getLast().id());var saved=upgraded.state();
             assertEquals(saved,new DuaLibrary(store,new QuranText()).state());
         }
@@ -43,7 +43,7 @@ class DuaLibraryTest {
     @Test void catalogUpgradeSkipsCopiedVersesAndRespectsCapacity() throws Exception {
         try(var store=new Store(temp.resolve("capacity-upgrade.db"))) {
             var library=new DuaLibrary(store,new QuranText());var catalog=library.state().entries();
-            for(var entry:List.copyOf(catalog).subList(3,30))library.remove(entry.id());
+            for(var entry:List.copyOf(catalog).subList(3,80))library.remove(entry.id());
             library.add(catalog.get(3).text(),"My copy");
             while(library.state().entries().size()<199)library.add("Personal "+library.state().entries().size(),"");
             var before=library.state().entries();saveLegacyState(store,library);
@@ -57,11 +57,12 @@ class DuaLibraryTest {
         try(var store=new Store(temp.resolve("library.db"))) {
             store.setPreference("language","en");store.reading(2,255,false);store.toggleBookmark(18,1);
             var quran=new QuranText();var library=new DuaLibrary(store,quran);
-            assertFalse(library.state().enabled());assertEquals(30,library.state().entries().size());
-            for(var entry:library.state().entries()) {
+            assertFalse(library.state().enabled());assertEquals(80,library.state().entries().size());
+            for(var entry:library.state().entries().subList(0,30)) {
                 assertTrue(library.isQuran(entry));
                 assertEquals(quran.surah(entry.surah()).verses().get(entry.ayah()-1).text(),entry.text());
             }
+            assertEquals(50,library.state().entries().stream().filter(e->library.sunnah().source(e).isPresent()).count());
             assertEquals("en",store.getPreference("language",""));assertEquals(255,store.readings().getFirst().ayah());assertEquals(18,store.bookmarks().getFirst().surah());
         }
     }
@@ -153,5 +154,35 @@ class DuaLibraryTest {
             assertEquals(raw,store.getPreference(DuaLibrary.KEY,""));assertEquals(state,library.state());
             store.close();assertThrows(IllegalStateException.class,()->library.add("New entry",""));assertEquals(state,library.state());
         } finally {store.close();}
+    }
+    @Test void existingQuranLibraryReceivesFiftyHadithDuasOnlyOnce() throws Exception {
+        try(var store=new Store(temp.resolve("hadith-upgrade.db"))) {
+            var library=new DuaLibrary(store,new QuranText());
+            for(var entry:List.copyOf(library.state().entries()).subList(30,80))library.remove(entry.id());
+            library.edit(library.state().entries().getFirst().id(),"دعائي المحفوظ","ملاحظتي");
+            var personal=library.add("دعاء شخصي","");library.move(personal.id(),-1);library.settings(true,17,23);library.next();
+            var before=library.state();var json=new com.google.gson.Gson().toJsonTree(before).getAsJsonObject();
+            json.remove("sunnahCatalogSize");store.setPreference(DuaLibrary.KEY,json.toString());
+            var upgraded=new DuaLibrary(store,new QuranText());var after=upgraded.state();
+            assertEquals(before.entries().size()+50,after.entries().size());
+            assertEquals(before.entries(),after.entries().subList(0,before.entries().size()));
+            assertEquals(before.lastId(),after.lastId());assertTrue(after.enabled());assertEquals(17,after.intervalMinutes());assertEquals(23,after.displaySeconds());
+            var hadith=after.entries().getLast();upgraded.edit(hadith.id(),"تعديلي الشخصي","");
+            upgraded.remove(after.entries().get(before.entries().size()).id());var saved=upgraded.state();
+            assertEquals(saved,new DuaLibrary(store,new QuranText()).state());
+            assertEquals(1,upgraded.addSunnahDuas());assertEquals(0,upgraded.addSunnahDuas());
+            assertTrue(upgraded.state().entries().stream().anyMatch(e->e.id().equals(hadith.id())&&e.text().equals("تعديلي الشخصي")));
+        }
+    }
+    @Test void hadithImportRespectsCapacityAndSkipsCopiedText() throws Exception {
+        try(var store=new Store(temp.resolve("hadith-import.db"))) {
+            var library=new DuaLibrary(store,new QuranText());var source=library.sunnah().sources().getFirst();
+            for(var entry:List.copyOf(library.state().entries()))library.remove(entry.id());
+            library.add(source.text(),"My copy");
+            while(library.state().entries().size()<199)library.add("Personal "+library.state().entries().size(),"");
+            var before=library.state().entries();assertEquals(1,library.addSunnahDuas());
+            assertEquals(200,library.state().entries().size());assertEquals(before,library.state().entries().subList(0,199));
+            assertEquals(library.sunnah().sources().get(1).entry(),library.state().entries().getLast());
+        }
     }
 }

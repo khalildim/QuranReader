@@ -14,14 +14,14 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
     private final ChangeListener<String> statusListener;
     public DuasPane(I18n i18n,DuaController controller) {
         this.i18n=i18n;this.controller=controller;
-        setFitToWidth(true);setId("duas-pane");
+        setFitToWidth(true);setHbarPolicy(ScrollBarPolicy.NEVER);setMinSize(0,0);setId("duas-pane");
         var title=label("duas");title.getStyleClass().add("surah-heading");
         var description=label("duaDescription");description.getStyleClass().add("muted");
-        var enabled=new CheckBox(i18n.text("duaEnable"));enabled.setId("dua-enabled");enabled.setSelected(controller.library().state().enabled());
+        var enabled=new CheckBox(i18n.text("duaEnable"));enabled.setWrapText(true);enabled.setId("dua-enabled");enabled.setSelected(controller.library().state().enabled());
         var interval=new Spinner<Integer>(1,1440,controller.library().state().intervalMinutes());interval.setEditable(true);interval.setId("dua-interval");
-        interval.setAccessibleText(i18n.text("duaInterval"));interval.setPrefWidth(130);
+        interval.setAccessibleText(i18n.text("duaInterval"));interval.setPrefWidth(95);
         var duration=new Spinner<Integer>(3,120,controller.library().state().displaySeconds());duration.setEditable(true);duration.setId("dua-duration");
-        duration.setAccessibleText(i18n.text("duaDuration"));duration.setPrefWidth(130);
+        duration.setAccessibleText(i18n.text("duaDuration"));duration.setPrefWidth(95);
         var save=button("duaSaveSettings",()->{
             try {
                 int minutes=Integer.parseInt(interval.getEditor().getText().strip());
@@ -30,13 +30,15 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
             } catch(IllegalArgumentException e){error("duaInvalidTiming");}
             catch(RuntimeException e){error("duaSaveError");}
         });save.setId("dua-save-settings");
-        var settings=new FlowPane(10,10,label("duaInterval"),interval,label("duaDuration"),duration,save);
+        var settings=new FlowPane(14,8,timingField("duaEveryMinutes",interval),timingField("duaShowSeconds",duration),save);
         status.setWrapText(true);status.setId("dua-status");savedSettings.setWrapText(true);
+        savedSettings.getStyleClass().add("muted");
+        status.visibleProperty().bind(status.textProperty().isNotEmpty());status.managedProperty().bind(status.visibleProperty());
         statusListener=(o,old,value)->status.setText(value.isEmpty()?"":i18n.text(value));
         controller.statusProperty().addListener(statusListener);statusListener.changed(null,"",controller.statusProperty().get());
         list.setId("dua-list");list.setPrefHeight(300);list.setPlaceholder(label("duaEmpty"));
         list.setCellFactory(view->new ListCell<>(){
-            {setWrapText(true);setPrefWidth(0);}
+            {setWrapText(true);prefWidthProperty().bind(list.widthProperty().subtract(24));setMinWidth(0);}
             @Override protected void updateItem(DuaLibrary.Entry entry,boolean empty) {
                 super.updateItem(entry,empty);
                 if(empty||entry==null){setText(null);return;}
@@ -45,7 +47,7 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
             }
         });
         var add=button("duaAdd",()->edit(null));add.setId("dua-add");
-        var addQuran=button("duaAddQuran",()->{
+        var addQuran=menuItem("duaAddQuran",()->{
             try {
                 var selected=list.getSelectionModel().getSelectedItem();
                 int count=controller.library().addQuranDuas();
@@ -53,6 +55,14 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
                 status.setText(i18n.text(count==0?"duaQuranPresent":"duaQuranAdded",count));
             } catch(RuntimeException e){error("duaSaveError");}
         });addQuran.setId("dua-add-quran");
+        var addSunnah=menuItem("duaAddSunnah",()->{
+            try {
+                var selected=list.getSelectionModel().getSelectedItem();
+                int count=controller.library().addSunnahDuas();
+                if(count>0){controller.changed();refresh(selected==null?null:selected.id());}
+                status.setText(i18n.text(count==0?"duaSunnahPresent":"duaSunnahAdded",count));
+            } catch(RuntimeException e){error("duaSaveError");}
+        });addSunnah.setId("dua-add-sunnah");
         var edit=button("duaEdit",()->edit(list.getSelectionModel().getSelectedItem()));edit.setId("dua-edit");
         var remove=button("duaRemove",()->{
             var selected=list.getSelectionModel().getSelectedItem();if(selected==null)return;
@@ -63,24 +73,41 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
         });remove.setId("dua-remove");
         var up=button("duaUp",()->move(-1));var down=button("duaDown",()->move(1));
         up.setId("dua-up");down.setId("dua-down");
+        compactButton(up,"↑","duaUp");compactButton(down,"↓","duaDown");
         var preview=button("duaPreview",()->{var entry=list.getSelectionModel().getSelectedItem();if(entry!=null)controller.preview(entry);});preview.setId("dua-preview");
+        var source=button("duaSource",this::viewSource);source.setId("dua-source");
+        compactButton(preview,i18n.text("duaPreviewShort"),"duaPreview");compactButton(source,i18n.text("duaSourceShort"),"duaSource");
         Runnable buttons=()->{
-            int index=list.getSelectionModel().getSelectedIndex();boolean none=index<0;
+            int index=list.getSelectionModel().getSelectedIndex();boolean none=index<0||index>=list.getItems().size();
             edit.setDisable(none);remove.setDisable(none);preview.setDisable(none);
             up.setDisable(index<=0);down.setDisable(none||index>=list.getItems().size()-1);
             add.setDisable(list.getItems().size()>=DuaLibrary.MAX_ENTRIES);
             addQuran.setDisable(list.getItems().size()>=DuaLibrary.MAX_ENTRIES);
+            addSunnah.setDisable(list.getItems().size()>=DuaLibrary.MAX_ENTRIES);
+            source.setDisable(none||controller.library().sunnah().source(list.getItems().get(index)).isEmpty());
         };
         list.getSelectionModel().selectedIndexProperty().addListener((o,old,value)->buttons.run());
-        var addTools=new FlowPane(8,8,add,addQuran);
-        var tools=new FlowPane(8,8,edit,remove,up,down,preview);
+        list.getSelectionModel().selectedItemProperty().addListener((o,old,value)->buttons.run());
+        var imports=new MenuButton(i18n.text("duaImport"),null,addQuran,addSunnah);imports.setId("dua-import");
+        var tools=new FlowPane(6,6,add,imports,edit,remove,up,down,preview,source);tools.getStyleClass().add("dua-toolbar");
+        tools.setId("dua-toolbar");
         var note=label("duaPreserved");note.getStyleClass().add("muted");
-        var box=new VBox(14,title,description,addTools,enabled,settings,savedSettings,status,new Separator(),label("duaSequence"),tools,list,note);
-        box.setPadding(new Insets(24));box.setMaxWidth(1000);setContent(box);
+        var help=new TitledPane(i18n.text("duaHelp"),new VBox(8,description,label("duaSequence"),note));
+        help.setId("dua-help");help.setExpanded(false);help.setAnimated(false);
+        var heading=new FlowPane(18,6,title,enabled);heading.setAlignment(Pos.CENTER_LEFT);
+        var box=new VBox(8,heading,settings,savedSettings,status,tools,list,help);
+        box.setPadding(new Insets(16));box.setMaxWidth(1100);LayoutSupport.prepareForm(box);setContent(box);
         refresh(null);refreshSettings();buttons.run();
     }
     private Label label(String key){var label=new Label(i18n.text(key));label.setWrapText(true);return label;}
     private Button button(String key,Runnable action){var button=new Button(i18n.text(key));button.setOnAction(e->action.run());return button;}
+    private MenuItem menuItem(String key,Runnable action){var item=new MenuItem(i18n.text(key));item.setOnAction(e->action.run());return item;}
+    private HBox timingField(String key,Spinner<Integer> spinner){
+        var label=label(key);label.setLabelFor(spinner);var row=new HBox(6,label,spinner);row.setAlignment(Pos.CENTER_LEFT);return row;
+    }
+    private void compactButton(Button button,String text,String fullLabel){
+        button.setText(text);button.setTooltip(new Tooltip(i18n.text(fullLabel)));button.setAccessibleText(i18n.text(fullLabel));
+    }
     private void refreshSettings(){var state=controller.library().state();savedSettings.setText(state.enabled()?i18n.text("duaActive",state.intervalMinutes(),state.displaySeconds()):i18n.text("duaOff"));}
     private void refresh(String id) {
         list.getItems().setAll(controller.library().state().entries());
@@ -90,6 +117,19 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
     }
     private void move(int direction){var selected=list.getSelectionModel().getSelectedItem();if(selected!=null)mutate(()->controller.library().move(selected.id(),direction),selected.id());}
     private void mutate(Runnable action,String id){try{action.run();controller.changed();refresh(id);}catch(RuntimeException e){error("duaSaveError");}}
+    private void viewSource() {
+        var entry=list.getSelectionModel().getSelectedItem();if(entry==null)return;
+        controller.library().sunnah().source(entry).ifPresent(source->{
+            var dialog=new Dialog<Void>();dialog.setTitle(i18n.text("duaSource"));decorate(dialog);dialog.setResizable(true);
+            var details=new TextArea(source.reference(i18n.arabic())+"\n"+source.grade(i18n.arabic())
+                    +"\n\n"+source.text()+"\n\n"+source.note(i18n.arabic())+"\n\n"+String.join("\n",source.sourceUrls())
+                    +"\n\n"+i18n.text("duaSelectionSource",source.number())+"\n"+controller.library().sunnah().selectionUrl());
+            details.setId("dua-source-details");details.setEditable(false);details.setWrapText(true);details.setPrefRowCount(16);
+            dialog.getDialogPane().setContent(details);dialog.getDialogPane().setPrefWidth(650);
+            dialog.getDialogPane().getButtonTypes().setAll(new ButtonType(i18n.text("duaClose"),ButtonBar.ButtonData.CANCEL_CLOSE));
+            dialog.showAndWait();
+        });
+    }
     private void edit(DuaLibrary.Entry entry) {
         Dialog<Void> dialog=new Dialog<>();dialog.setTitle(i18n.text(entry==null?"duaAdd":"duaEdit"));decorate(dialog);dialog.setResizable(true);
         var text=new TextArea(entry==null?"":entry.text());text.setWrapText(true);text.setPrefRowCount(7);text.setId("dua-editor-text");
@@ -99,7 +139,8 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
         reference.setTextFormatter(new TextFormatter<String>(change->change.getControlNewText().length()<=DuaLibrary.MAX_REFERENCE?change:null));
         var failure=new Label();failure.setWrapText(true);
         var content=new VBox(10,label("duaText"),text,label("duaReference"),reference,label("duaPersonalNote"),failure);
-        dialog.getDialogPane().setContent(content);dialog.getDialogPane().setPrefWidth(620);
+        dialog.getDialogPane().setContent(LayoutSupport.scrollForm(content));
+        dialog.getDialogPane().setPrefSize(Math.min(620,getScene().getWidth()-40),Math.min(600,getScene().getHeight()-60));
         var save=new ButtonType(i18n.text("duaSave"),ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save,new ButtonType(i18n.text("cancel"),ButtonBar.ButtonData.CANCEL_CLOSE));
         var saveButton=dialog.getDialogPane().lookupButton(save);saveButton.setId("dua-editor-save");

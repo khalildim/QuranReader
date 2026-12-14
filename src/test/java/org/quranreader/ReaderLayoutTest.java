@@ -34,6 +34,97 @@ class ReaderLayoutTest {
     private static void fx(Runnable work) throws Exception {
         FutureTask<Void> task=new FutureTask<>(work,null); Platform.runLater(task); task.get(20,TimeUnit.SECONDS);
     }
+    private static void settleResponsiveLayout(StackPane root) {
+        // A resize first assigns child bounds. Their listeners then change managed
+        // controls and CSS, which JavaFX normally lays out on subsequent pulses.
+        // These offscreen scenes need those passes explicitly before measuring.
+        for(int pass=0;pass<4;pass++){root.applyCss();root.layout();}
+    }
+    @Test void compactReaderKeepsAUsefulViewportAndEveryPageReachable() throws Exception {
+        var quran=new QuranText();
+        fx(()->{
+            for(String language:new String[]{"ar","en"}) {
+                var player=new SurahPlayer();
+                try {
+                    var i18n=new I18n(language);
+                    var actions=new ReaderPane.Actions(){
+                        public void download(){} public void previous(){} public void next(){}
+                        public void reading(int s,int a){} public void bookmark(int s,int a){}
+                        public void markRead(int s){} public void setting(String k,String v){} public void tafsir(int s,int a){}
+                    };
+                    var reader=new ReaderPane(i18n,player,actions,48,true,1);
+                    var tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+                    for(String key:new String[]{"read","library","history","bookmarks","settings","suggestions","duas"})
+                        tabs.getTabs().add(new Tab(i18n.text(key),key.equals("read")?reader:new StackPane()));
+                    var adaptive=new AdaptiveTabs(tabs,i18n);var root=new StackPane(adaptive);
+                    root.setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
+                    var scene=new Scene(root,690,490);
+                    scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+                    reader.show(quran.surah(2),"Test",282);settleResponsiveLayout(root);
+                    var list=(ListView<?>)reader.lookup("#verse-list");
+                    double initialViewport=list.getHeight();
+                    assertTrue(list.getHeight()>=230,"Compact reader must retain space for several lines of Quran: "+list.getHeight());
+                    assertTrue(reader.lookup("#reading-options").isVisible());
+                    assertTrue(reader.lookup("#play").isVisible());
+                    assertSame(reader,adaptive.getCenter());assertNull(tabs.getParent());
+                    @SuppressWarnings("unchecked") var pages=(ComboBox<Tab>)adaptive.lookup("#page-choice");
+                    assertEquals(7,pages.getItems().size());
+                    pages.setValue(tabs.getTabs().get(6));assertEquals(6,tabs.getSelectionModel().getSelectedIndex());
+                    assertSame(reader,tabs.getTabs().getFirst().getContent(),"Switching pages must restore the original reader instance");
+                    tabs.getSelectionModel().select(4);assertEquals(tabs.getTabs().get(4),pages.getValue());
+                    tabs.getSelectionModel().selectFirst();
+                    root.resize(1200,1000);settleResponsiveLayout(root);
+                    assertFalse(reader.lookup("#reading-options").isVisible());
+                    assertSame(tabs,adaptive.getCenter());assertSame(reader,tabs.getTabs().getFirst().getContent());
+                    assertTrue(tabs.lookup(".tab-header-area").getBoundsInParent().getHeight()>20);
+                    root.resize(690,490);settleResponsiveLayout(root);
+                    assertSame(reader,adaptive.getCenter());assertNull(tabs.getParent());
+                    assertTrue(list.getHeight()>=230,"Reader viewport after shrinking: "+list.getHeight());
+                    assertEquals(initialViewport,list.getHeight(),1,"Resizing back must recover the original reading area");
+                    assertEquals(281,list.getSelectionModel().getSelectedIndex());
+                } finally {player.close();}
+            }
+        });
+    }
+    @Test void narrowDuaFormWrapsAndScrollsWithoutCrushingItsList() throws Exception {
+        try(var store=new Store(temp.resolve("small-duas.db"))) {
+            var library=new DuaLibrary(store,new QuranText());
+            fx(()->{
+                for(String language:new String[]{"ar","en"}) {
+                    var popup=new DuaPopup(){public void show(Content c){}public void hide(){}public void close(){}};
+                    var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n(language),()->false);
+                    var pane=new DuasPane(new I18n(language),controller);
+                    try {
+                        var root=new StackPane(pane);root.setNodeOrientation(language.equals("ar")?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
+                        var scene=new Scene(root,1000,600);
+                        scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+                        settleResponsiveLayout(root);
+                        var list=(ListView<?>)pane.lookup("#dua-list");
+                        assertTrue(list.localToScene(list.getBoundsInLocal()).getMinY()<230,"Dua controls should leave room for the list");
+                        assertFalse(pane.lookup("#dua-status").isManaged(),"Empty status should not reserve space");
+                        assertFalse(((TitledPane)pane.lookup("#dua-help")).isExpanded());
+                        var imports=(MenuButton)pane.lookup("#dua-import");
+                        assertEquals(2,imports.getItems().size());
+                        for(String id:new String[]{"quran-3-8","hadith-islamonline-1"}) {
+                            var entry=library.state().entries().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow();
+                            library.remove(entry.id());
+                        }
+                        imports.getItems().forEach(MenuItem::fire);
+                        assertEquals(80,library.state().entries().size(),"Both imports must remain usable from the compact menu");
+                        root.resize(500,380);settleResponsiveLayout(root);
+                        assertTrue(list.getHeight()>=299,"The form must scroll instead of squeezing the dua list");
+                        assertTrue(pane.getContent().getLayoutBounds().getWidth()<=pane.getViewportBounds().getWidth()+1);
+                        assertTrue(pane.getContent().getLayoutBounds().getHeight()>pane.getViewportBounds().getHeight());
+                        pane.setVvalue(1);root.layout();
+                        var bounds=pane.getContent().localToScene(pane.getContent().getBoundsInLocal());
+                        var viewport=pane.lookup(".viewport");
+                        var visible=viewport.localToScene(viewport.getBoundsInLocal());
+                        assertTrue(bounds.getMaxY()<=visible.getMaxY()+2,"The final form text must be reachable by scrolling");
+                    } finally {pane.close();controller.close();}
+                }
+            });
+        }
+    }
     @Test void personalDuaCanBeAddedThroughTheDialogAndSurvivesReopening() throws Exception {
         for(String language:new String[]{"ar","en"}) {
             Path file=temp.resolve("personal-"+language+".db");
@@ -66,7 +157,7 @@ class ReaderLayoutTest {
                         });
                         add.fire();
                         if(failure.get()!=null)throw new AssertionError("Personal dua dialog failed",failure.get());
-                        assertEquals(31,library.state().entries().size());
+                        assertEquals(81,library.state().entries().size());
                         assertEquals(library.state().entries().getLast(),list.getSelectionModel().getSelectedItem());
                     } finally {stage.close();pane.close();controller.close();}
                 });

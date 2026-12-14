@@ -118,7 +118,7 @@ public final class QuranReaderApp extends Application {
             });
             buildScene();
             var icon=getClass().getResource("/images/quran.png");if(icon!=null)stage.getIcons().add(new Image(icon.toExternalForm()));
-            stage.setMinWidth(980);stage.setMinHeight(720);stage.show();
+            stage.setMinWidth(900);stage.setMinHeight(600);stage.show();
             prepareSelection(false);
             refreshCatalogue();
             updates.start();
@@ -174,7 +174,9 @@ public final class QuranReaderApp extends Application {
             chooseRecitation(reciters.getValue(),false);
         });
         Button refresh=button("refresh",this::refreshCatalogue);refresh.setId("refresh-catalogue");
-        HBox selector=new HBox(10,new Label(i18n.text("reciter")),reciters,findReciter,refresh);selector.setAlignment(Pos.CENTER_LEFT);
+        reciters.setPrefWidth(450);reciters.setMinWidth(0);
+        FlowPane selector=new FlowPane(10,8,LayoutSupport.field(i18n.text("reciter"),reciters),findReciter,refresh);
+        selector.setAlignment(Pos.CENTER_LEFT);
         connection=new Label(i18n.text(catalogue.isEmpty()?"noCatalogue":"cached"));connection.getStyleClass().add("muted");connection.setWrapText(true);
         localReciters=new ComboBox<>();localReciters.setId("local-reciters");
         localReciters.setPromptText(i18n.text("localRecitersPrompt"));localReciters.setPrefWidth(400);localReciters.setMinWidth(200);
@@ -192,11 +194,28 @@ public final class QuranReaderApp extends Application {
                 if(!closing&&localReciters==source)chooseRecitation(chosen,true);
             });
         });
-        Region statusSpace=new Region();HBox.setHgrow(statusSpace,Priority.ALWAYS);
-        HBox availability=new HBox(10,connection,statusSpace,new Label(i18n.text("localReciters")),localReciters);
-        availability.setAlignment(Pos.CENTER_LEFT);HBox.setHgrow(connection,Priority.SOMETIMES);
-        VBox header=new VBox(14,brandRow,selector,availability);header.getStyleClass().add("header");root.setTop(header);
-        root.setLeft(sidebar());
+        connection.setMaxWidth(450);
+        FlowPane availability=new FlowPane(10,8,LayoutSupport.field(i18n.text("localReciters"),localReciters),connection);
+        availability.setAlignment(Pos.CENTER_LEFT);
+        VBox reciterContent=new VBox(12,selector,availability),reciterHolder=new VBox(reciterContent);
+        Button reciterOptions=new Button(i18n.text("reciterOptions"));reciterOptions.setId("reciter-options");
+        reciterOptions.setMinWidth(Region.USE_PREF_SIZE);brandRow.getChildren().add(2,reciterOptions);
+        reciterOptions.setOnAction(e->{
+            reciterHolder.getChildren().clear();
+            try {LayoutSupport.dialog(root,i18n,i18n.text("reciterOptions"),reciterContent);}
+            finally {reciterHolder.getChildren().add(reciterContent);}
+        });
+        VBox header=new VBox(10,brandRow,reciterHolder);header.getStyleClass().add("header");root.setTop(header);
+        VBox surahSidebar=sidebar();root.setLeft(surahSidebar);
+        Runnable resizeHeader=()->{
+            boolean compact=root.getWidth()<1150||root.getHeight()<820;
+            LayoutSupport.shown(reciterHolder,!compact);LayoutSupport.shown(reciterOptions,compact);LayoutSupport.shown(tagline,!compact);
+            header.setStyle(compact?"-fx-padding: 8 14;":"");
+            brand.setStyle(compact?"-fx-font-size: 22px;":"");
+            surahSidebar.setPrefWidth(compact?210:245);
+        };
+        root.widthProperty().addListener((o,old,value)->resizeHeader.run());
+        root.heightProperty().addListener((o,old,value)->resizeHeader.run());resizeHeader.run();
         reader=new ReaderPane(i18n,player,new ReaderPane.Actions(){
             public void download(){enqueue(selectedSurah);}
             public void previous(){selectSurah(Math.max(1,selectedSurah-1),false);}
@@ -226,9 +245,10 @@ public final class QuranReaderApp extends Application {
         if(duas!=null){duasPane=new DuasPane(i18n,duas);tabs.getTabs().add(tab("duas",duasPane));}
         else tabs.getTabs().add(tab("duas",wrapped("duaDataError")));
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,old,value) -> {
+            LayoutSupport.shown(surahSidebar,value.intValue()<4);
             if(value.intValue()==2||value.intValue()==3){savePosition();refreshHistory();}
         });
-        root.setCenter(tabs);
+        root.setCenter(new AdaptiveTabs(tabs,i18n));
         notice=new Label(i18n.text("welcome"));notice.getStyleClass().add("notice");notice.setWrapText(true);
         notice.setPadding(new Insets(9,24,9,24));root.setBottom(notice);
         Scene scene=stage.getScene();
@@ -369,8 +389,8 @@ public final class QuranReaderApp extends Application {
         });
         VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
                 label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
-        box.setPadding(new Insets(26));box.setMaxWidth(850);
-        ScrollPane scroll=new ScrollPane(box);scroll.setFitToWidth(true);return scroll;
+        box.setPadding(new Insets(18));box.setMaxWidth(850);
+        ScrollPane scroll=LayoutSupport.scrollForm(box);scroll.setId("settings-pane");return scroll;
     }
 
     private void chooseRecitation(Recitation recitation,boolean localOnly){

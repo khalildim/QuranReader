@@ -8,7 +8,7 @@ public final class DuaLibrary {
     public static final String KEY="dua.library";
     public static final int MAX_TEXT=1500,MAX_REFERENCE=200,MAX_ENTRIES=200;
     public record Entry(String id,String text,String reference,int surah,int ayah) {}
-    public record State(int schema,boolean enabled,int intervalMinutes,int displaySeconds,List<Entry> entries,String lastId,int catalogSize) {}
+    public record State(int schema,boolean enabled,int intervalMinutes,int displaySeconds,List<Entry> entries,String lastId,int catalogSize,int sunnahCatalogSize) {}
     private static final Gson JSON=new Gson();
     // Append-only catalog: saved catalogSize distinguishes new verses from user deletions.
     // Complete verses from the verified bundled Quran; never manually transcribe the text.
@@ -20,13 +20,15 @@ public final class DuaLibrary {
     };
     private final Store store;
     private final QuranText quran;
+    private final SunnahDuas sunnah=new SunnahDuas();
     private State state;
 
     public DuaLibrary(Store store,QuranText quran) {
         this.store=store;this.quran=quran;
         String saved=store.getPreference(KEY,null);
         if(saved==null) {
-            commit(new State(1,false,30,15,quranDuas(),"",QURAN_DUAS.length));
+            var entries=new ArrayList<>(quranDuas());entries.addAll(sunnahEntries());
+            commit(new State(1,false,30,15,entries,"",QURAN_DUAS.length,sunnah.sources().size()));
         } else {
             // Invalid/newer data is preserved for recovery; silently resetting would lose edits.
             try {state=validate(JSON.fromJson(saved,State.class));}
@@ -35,14 +37,19 @@ public final class DuaLibrary {
         }
     }
     public State state(){return state;}
+    public SunnahDuas sunnah(){return sunnah;}
+    private List<Entry> sunnahEntries(){return sunnah.sources().stream().map(SunnahDuas.Source::entry).toList();}
     private void updateCatalog() {
-        if(state.catalogSize()==QURAN_DUAS.length)return;
+        if(state.catalogSize()==QURAN_DUAS.length&&state.sunnahCatalogSize()==sunnah.sources().size())return;
         // The original release had three starters and no catalogSize field (Gson reads 0).
         int previous=state.catalogSize()==0?3:state.catalogSize();
         var entries=new ArrayList<>(state.entries());
         // An intentionally emptied library stays empty, including across updates.
-        if(!entries.isEmpty())appendMissing(entries,quranDuas().subList(previous,QURAN_DUAS.length));
-        commit(new State(1,state.enabled(),state.intervalMinutes(),state.displaySeconds(),entries,state.lastId(),QURAN_DUAS.length));
+        if(!entries.isEmpty()) {
+            appendMissing(entries,quranDuas().subList(previous,QURAN_DUAS.length));
+            appendMissing(entries,sunnahEntries().subList(state.sunnahCatalogSize(),sunnah.sources().size()));
+        }
+        commit(new State(1,state.enabled(),state.intervalMinutes(),state.displaySeconds(),entries,state.lastId(),QURAN_DUAS.length,sunnah.sources().size()));
     }
     private List<Entry> quranDuas() {
         var result=new ArrayList<Entry>();
@@ -52,8 +59,12 @@ public final class DuaLibrary {
     }
     /** Explicit user action only: append missing verses, keeping edits, order and rotation. */
     public int addQuranDuas() {
+        return addMissing(quranDuas());
+    }
+    public int addSunnahDuas(){return addMissing(sunnahEntries());}
+    private int addMissing(List<Entry> candidates) {
         var entries=new ArrayList<>(state.entries());
-        appendMissing(entries,quranDuas());
+        appendMissing(entries,candidates);
         int added=entries.size()-state.entries().size();
         if(added>0)replace(entries,state.lastId());
         return added;
@@ -71,7 +82,7 @@ public final class DuaLibrary {
         return entry.surah()>0&&entry.text().equals(quran.surah(entry.surah()).verses().get(entry.ayah()-1).text());
     }
     public void settings(boolean enabled,int intervalMinutes,int displaySeconds) {
-        commit(new State(1,enabled,intervalMinutes,displaySeconds,state.entries(),state.lastId(),state.catalogSize()));
+        commit(new State(1,enabled,intervalMinutes,displaySeconds,state.entries(),state.lastId(),state.catalogSize(),state.sunnahCatalogSize()));
     }
     public Entry add(String text,String reference) {
         var entry=new Entry(UUID.randomUUID().toString(),text,reference,0,0);
@@ -107,7 +118,7 @@ public final class DuaLibrary {
         throw new IllegalArgumentException("Dua entry not found");
     }
     private void replace(List<Entry> entries,String lastId) {
-        commit(new State(1,state.enabled(),state.intervalMinutes(),state.displaySeconds(),entries,lastId,state.catalogSize()));
+        commit(new State(1,state.enabled(),state.intervalMinutes(),state.displaySeconds(),entries,lastId,state.catalogSize(),state.sunnahCatalogSize()));
     }
     private void commit(State candidate) {
         var checked=validate(candidate);store.setPreference(KEY,JSON.toJson(checked));state=checked;
@@ -117,6 +128,7 @@ public final class DuaLibrary {
                 ||value.displaySeconds()<3||value.displaySeconds()>120||value.entries()==null
                 ||value.entries().size()>MAX_ENTRIES||value.lastId()==null
                 ||value.catalogSize()<0||value.catalogSize()>QURAN_DUAS.length
+                ||value.sunnahCatalogSize()<0||value.sunnahCatalogSize()>sunnah.sources().size()
                 ||(value.catalogSize()>0&&value.catalogSize()<3))
             throw new IllegalArgumentException("Invalid dua settings");
         var ids=new HashSet<String>();
@@ -131,6 +143,6 @@ public final class DuaLibrary {
             }
         }
         if(!value.lastId().isEmpty()&&!ids.contains(value.lastId()))throw new IllegalArgumentException("Invalid dua sequence position");
-        return new State(1,value.enabled(),value.intervalMinutes(),value.displaySeconds(),List.copyOf(value.entries()),value.lastId(),value.catalogSize());
+        return new State(1,value.enabled(),value.intervalMinutes(),value.displaySeconds(),List.copyOf(value.entries()),value.lastId(),value.catalogSize(),value.sunnahCatalogSize());
     }
 }

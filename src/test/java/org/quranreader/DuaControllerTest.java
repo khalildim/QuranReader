@@ -24,6 +24,16 @@ class DuaControllerTest {
         public void close(){closed=true;}
         public boolean isHovered(){return hovered;}
     }
+    @Test void disputedSourceAppearsInBothLanguagesAndEditsBecomePersonal() throws Exception {
+        try(var store=new Store(temp.resolve("sources.db"))) {
+            var library=new DuaLibrary(store,new QuranText());var entry=library.sunnah().sources().get(48).entry();
+            var popup=new Popup();var controller=new DuaController(library,popup,new Timer(),()->new I18n("en"),()->false);
+            assertTrue(controller.source(entry,new I18n("ar")).startsWith("مختلف في صحته"));
+            controller.preview(entry);assertTrue(popup.shown.getFirst().source().startsWith("Disputed authenticity"));
+            var edited=library.edit(entry.id(),"My edited dua","");
+            assertEquals("Personal entry",controller.source(edited,new I18n("en")));controller.close();
+        }
+    }
     @Test void oneScheduleRotatesWithoutBurstsAndRespectsChangesAndShutdown() throws Exception {
         try(var store=new Store(temp.resolve("library.db"))) {
             var library=new DuaLibrary(store,new QuranText());library.settings(true,5,12);

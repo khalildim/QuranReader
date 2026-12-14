@@ -14,6 +14,20 @@ import org.quranreader.ui.*;
 class DesktopDuaPopupTest {
     private static JWindow window(){return java.util.Arrays.stream(Window.getWindows()).filter(w->w instanceof JWindow&&w.isShowing()&&"dua-reminder".equals(w.getName())).map(w->(JWindow)w).findFirst().orElseThrow();}
     private static JTextArea area(Container parent){for(var c:parent.getComponents()){if(c instanceof JTextArea a)return a;if(c instanceof Container child){var found=area(child);if(found!=null)return found;}}return null;}
+    private static JTextArea sourceArea(Container parent){for(var c:parent.getComponents()){if(c instanceof JTextArea a&&"dua-reminder-source".equals(a.getName()))return a;if(c instanceof Container child){var found=sourceArea(child);if(found!=null)return found;}}return null;}
+    @Test void longSourceAndDisputedLabelWrapInsideTheReminder() throws Exception {
+        var failure=new AtomicReference<Throwable>();var popup=new DesktopDuaPopup(failure::set,()->null);
+        String source="Disputed authenticity · Al-Tabarani, Al-Mujam al-Awsat 4692 · chain graded good by al-Haythami; weak by al-Albani.";
+        try {
+            popup.show(new DuaPopup.Content("Dua","اللهم ضع في أرضنا بركتها وزينتها وسكنها.",source,"Click to dismiss",false,false,10));
+            SwingUtilities.invokeAndWait(()->{
+                var area=sourceArea(window());assertNotNull(area);assertEquals(source,area.getText());
+                assertTrue(area.getLineWrap());assertTrue(area.getWrapStyleWord());
+                assertTrue(area.getWidth()<window().getWidth());assertTrue(area.getHeight()>=area.getPreferredSize().height);
+                assertTrue(area.getHeight()>area.getFontMetrics(area.getFont()).getHeight(),"Long source must occupy more than one line");
+            });assertNull(failure.get());
+        } finally {popup.close();SwingUtilities.invokeAndWait(()->{});}
+    }
     @Test void popupIsNonFocusablePreservesTextAndDismissesOnClickOrTimeout() throws Exception {
         var failure=new AtomicReference<Throwable>();var popup=new DesktopDuaPopup(failure::set,()->null);
         var content=new DuaPopup.Content("Dua","رَبَّنَا لَا تُزِغْ قُلُوبَنَا","Quran 3:8","Click to dismiss",true,true,3);

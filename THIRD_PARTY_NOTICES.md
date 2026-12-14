@@ -51,6 +51,20 @@ checksums before displaying any commentary. These are provenance and data
 integrity checks, not an independent scholarly certification of every passage.
 Review the provider edition before every release; see `docs/TAFSIR.md`.
 
+## Historical Arabic supplications
+
+The 50 entries in `src/main/resources/data/duas-sunnah.json` follow the selection
+and numbering of IslamOnline's **أدعية من السنة النبوية**:
+https://islamonline.net/أدعية-من-السنة-النبوية/
+
+The bundled content consists of historical Arabic hadith excerpts, bibliographic
+references, short attributed gradings and app-authored review notes. Modern
+article commentary, website graphics and English hadith translations are not
+included. Individual sources were checked against Sunnah.com and the Dorar
+hadith encyclopedia on 14 December 2026. Attribution does not imply endorsement.
+Entry 49 has conflicting gradings and is explicitly labelled disputed.
+Source URLs, wording decisions and the full reference table: `docs/DUAS.md`.
+
 ## Font
 
 Amiri Quran, copyright the Amiri Project Authors. SIL Open Font License 1.1.

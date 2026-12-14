@@ -46,6 +46,10 @@ The append-only Quran dua catalog records its size in that same saved state.
 Upgrades append newly introduced verses once to nonempty lists, respecting the
 200-entry limit; they preserve edited/deleted starter entries and empty lists.
 Check that deleting a newly added verse and restarting does not restore it.
+The hadith collection has its own `sunnahCatalogSize` marker. Test migration from
+a library containing only Quran duas, confirm that all 50 selections are offered
+once without changing existing entries, and inspect entry 49's disputed label in
+Arabic and English, including the desktop popup. See [Dua sources](DUAS.md).
 Future schema changes must migrate saved data explicitly and retain a backup,
 not replace it with application defaults. Installer files remain separate from
 `%LOCALAPPDATA%/QuranReader/library.db`.

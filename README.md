@@ -4,6 +4,11 @@ An offline-first Windows Quran reader and player, implemented with Java 25,
 JavaFX and SQLite. Arabic is the default interface; English and dark/light themes
 are available from the header.
 
+On smaller windows, use **Reciters / القراء** to choose or search for a reader and
+**Reading options / خيارات القراءة** for repeat, speed, tafsir and bookmarks.
+The **Page / الصفحة** selector keeps every page accessible. Settings and Duas
+use the full window width, and their content scrolls vertically.
+
 ## Use the Windows application
 
 Download the Windows setup or portable ZIP from
@@ -89,6 +94,15 @@ entries without overwriting edits, changing their existing order or adding
 duplicates, including restoring verses you previously removed.
 Added or edited text is labelled
 personal and is not presented as an authenticated Quran/Hadith quotation.
+
+The app also includes **50 hadith duas** selected from the requested IslamOnline
+article, bringing a new library to **80 entries**. Each has an Arabic/English
+reference and attributed grading. **View hadith source** shows the source URLs
+and wording notes offline. Item **49** is clearly labelled **Disputed authenticity
+/ مختلف في صحته** in the list and desktop reminder. Wording follows the checked
+narration where the article differs; see [Dua sources](docs/DUAS.md).
+Existing nonempty libraries receive these additions once. Use **Add the 50 hadith
+duas / إضافة الأدعية الحديثية الخمسين** to restore missing entries explicitly.
 
 Your list, modifications, order, timing and rotation position are stored in the
 existing `%LOCALAPPDATA%/QuranReader/library.db`, outside the installation folder.

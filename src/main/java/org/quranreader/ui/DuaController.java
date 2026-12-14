@@ -51,6 +51,11 @@ public final class DuaController implements AutoCloseable {
                 dark.getAsBoolean(),i18n.arabic(),library.state().displaySeconds()));
     }
     public String source(DuaLibrary.Entry entry,I18n i18n) {
+        var hadith=library.sunnah().source(entry);
+        if(hadith.isPresent()) {
+            var source=hadith.get();
+            return source.grade(i18n.arabic())+" · "+source.reference(i18n.arabic());
+        }
         return library.isQuran(entry)?i18n.text("duaQuran",entry.surah(),entry.ayah()):
                 i18n.text("duaPersonal")+(entry.reference().isBlank()?"":" · "+entry.reference());
     }

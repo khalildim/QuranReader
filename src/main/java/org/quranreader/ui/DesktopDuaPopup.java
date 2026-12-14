@@ -58,9 +58,13 @@ public final class DesktopDuaPopup implements DuaPopup {
                 var scroll=new JScrollPane(text);scroll.setBorder(null);scroll.setFocusable(false);
                 scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
                 scroll.setPreferredSize(new Dimension(width-40,Math.min(Math.max(60,text.getPreferredSize().height),Math.max(60,Math.min(220,screen.height-170)))));
-                var source=label(content.source(),muted,12,false);source.setComponentOrientation(orientation);
+                var source=new JTextArea(content.source());source.setName("dua-reminder-source");
+                source.setEditable(false);source.setFocusable(false);source.setLineWrap(true);source.setWrapStyleWord(true);
+                source.setFont(new Font("Segoe UI",Font.PLAIN,12));source.setBackground(background);source.setForeground(muted);
+                source.setComponentOrientation(orientation);source.setBorder(null);source.setSize(width-40,Short.MAX_VALUE);
+                source.setPreferredSize(new Dimension(width-40,source.getPreferredSize().height));
                 var hint=label(content.dismiss(),muted,12,false);hint.setComponentOrientation(orientation);
-                var footer=new JPanel(new GridLayout(0,1,0,5));footer.setOpaque(false);footer.add(source);footer.add(hint);
+                var footer=new JPanel(new BorderLayout(0,5));footer.setOpaque(false);footer.add(source,BorderLayout.CENTER);footer.add(hint,BorderLayout.SOUTH);
                 panel.add(heading,BorderLayout.NORTH);panel.add(scroll,BorderLayout.CENTER);panel.add(footer,BorderLayout.SOUTH);
                 var click=new MouseAdapter(){@Override public void mouseClicked(MouseEvent event){dispose();}};
                 for(var component:new Component[]{panel,heading,text,source,hint,footer})component.addMouseListener(click);

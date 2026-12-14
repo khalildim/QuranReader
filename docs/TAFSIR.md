@@ -37,6 +37,11 @@ automatic translation is used.
 
 ## Updating the edition
 
+Release 2.3.0 review (14 December 2026): the live publisher card and visible reuse
+terms matched the retained source documents. All 114 freshly fetched surah JSON
+responses matched the bundled data, including all 6,236 explanations and their
+footnotes. The bundled edition and its pinned checksum remain unchanged.
+
 QuranEnc requires consumers to keep their edition current. **Before each release**:
 
 1. Recheck the live publisher card and reuse terms above. Inspect any provider

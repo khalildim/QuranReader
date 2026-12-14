@@ -34,9 +34,10 @@ public final class ReaderPane extends BorderPane {
 
     public ReaderPane(I18n i18n,SurahPlayer player,Actions actions,double fontSize,boolean followAudio,double speed) {
         this.i18n=i18n;this.player=player;this.actions=actions;this.fontSize=fontSize;
-        getStyleClass().add("reader-pane");
+        getStyleClass().add("reader-pane");setMinSize(0,0);
         title.getStyleClass().add("surah-heading");
-        subtitle.getStyleClass().add("muted");subtitle.setWrapText(true);
+        subtitle.getStyleClass().add("muted");subtitle.setWrapText(true);subtitle.setMinWidth(0);subtitle.setMaxWidth(Double.MAX_VALUE);
+        var reciterTip=new Tooltip();reciterTip.textProperty().bind(subtitle.textProperty());subtitle.setTooltip(reciterTip);
         var mark=button("markRead",() -> {if(surah!=null)actions.markRead(surah.number());});
         var bookmark=button("bookmark",() -> {if(surah!=null)actions.bookmark(surah.number(),selected);});
         var tafsir=button("tafsir",() -> {if(surah!=null)actions.tafsir(surah.number(),selected);});
@@ -44,7 +45,11 @@ public final class ReaderPane extends BorderPane {
         follow=new CheckBox(i18n.text("follow"));follow.setSelected(followAudio);
         follow.setOnAction(e -> actions.setting("follow",Boolean.toString(follow.isSelected())));
         FlowPane tools=new FlowPane(10,8,mark,bookmark,tafsir,follow);
-        VBox heading=new VBox(7,title,subtitle,tools);
+        VBox readingDetails=new VBox(7,tools);
+        Button more=new Button(i18n.text("readingOptions"));more.setId("reading-options");more.setMinWidth(Region.USE_PREF_SIZE);
+        Region titleSpace=new Region();HBox.setHgrow(titleSpace,Priority.ALWAYS);
+        HBox titleRow=new HBox(10,title,titleSpace,more);titleRow.setAlignment(Pos.CENTER_LEFT);
+        VBox heading=new VBox(7,titleRow,subtitle,readingDetails);
         heading.setPadding(new Insets(16,24,12,24));
         setTop(heading);
         verses.setId("verse-list");verses.getStyleClass().add("verse-list");
@@ -123,14 +128,43 @@ public final class ReaderPane extends BorderPane {
             public Double fromString(String s){return Double.parseDouble(s);}
         });
         rates.setOnAction(e -> {player.speed(rates.getValue());actions.setting("speed",rates.getValue().toString());});
-        FlowPane options=new FlowPane(10,8,new Label(i18n.text("scope")),scope,new Label(i18n.text("repeat")),repeat,
-                new Label(i18n.text("speed")),rates,activeAyah);
+        FlowPane options=new FlowPane(10,8,LayoutSupport.field(i18n.text("scope"),scope),
+                LayoutSupport.field(i18n.text("repeat"),repeat),LayoutSupport.field(i18n.text("speed"),rates),activeAyah);
         options.setAlignment(Pos.CENTER);
         status.setWrapText(true);status.setAlignment(Pos.CENTER);status.getStyleClass().add("muted");
         timing.setWrapText(true);timing.getStyleClass().add("muted");timing.setAlignment(Pos.CENTER);
-        VBox controls=new VBox(7,seek,time,transport,options,status,timing);
+        VBox playbackDetails=new VBox(7,options,status,timing);
+        VBox controls=new VBox(7,seek,time,transport,playbackDetails);
         controls.setAlignment(Pos.CENTER);controls.setPadding(new Insets(14,24,16,24));controls.getStyleClass().add("playback-panel");
-        setBottom(controls);refresh();
+        setBottom(controls);
+        boolean[] dialogOpen={false};
+        Runnable resize=()->{
+            if(dialogOpen[0])return;
+            boolean compact=getHeight()<620||getWidth()<800;
+            subtitle.setWrapText(!compact);
+            LayoutSupport.shown(readingDetails,!compact);LayoutSupport.shown(playbackDetails,!compact);
+            LayoutSupport.shown(more,compact);
+            for(var secondary:new Button[]{previous,next,download})LayoutSupport.shown(secondary,!compact);
+            heading.setPadding(compact?new Insets(8,12,6,12):new Insets(16,24,12,24));
+            controls.setPadding(compact?new Insets(6,12,8,12):new Insets(14,24,16,24));
+            controls.setSpacing(compact?3:7);
+        };
+        more.setOnAction(e->{
+            dialogOpen[0]=true;
+            heading.getChildren().remove(readingDetails);controls.getChildren().remove(playbackDetails);
+            LayoutSupport.shown(readingDetails,true);LayoutSupport.shown(playbackDetails,true);
+            var dialogDownload=button("download",actions::download);dialogDownload.disableProperty().bind(download.disableProperty());
+            var navigation=new FlowPane(8,8,button("previous",actions::previous),button("next",actions::next),dialogDownload);
+            var details=new VBox(16,readingDetails,playbackDetails,navigation);
+            try {LayoutSupport.dialog(this,i18n,i18n.text("readingOptions"),details);}
+            finally {
+                details.getChildren().clear();dialogDownload.disableProperty().unbind();
+                heading.getChildren().add(readingDetails);controls.getChildren().add(playbackDetails);
+                dialogOpen[0]=false;resize.run();
+            }
+        });
+        widthProperty().addListener((o,old,value)->resize.run());heightProperty().addListener((o,old,value)->resize.run());
+        resize.run();refresh();
     }
     private Button button(String key,Runnable action){var b=new Button(i18n.text(key));b.setOnAction(e -> action.run());return b;}
     private StringConverter<String> keys(){return new StringConverter<>(){public String toString(String k){return k==null?"":i18n.text(k);}public String fromString(String s){return s;}};}

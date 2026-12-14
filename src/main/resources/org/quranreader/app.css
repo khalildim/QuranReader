@@ -67,4 +67,5 @@
 .notice { -fx-text-fill: -muted; -fx-background-color: -panel; -fx-font-size: 12px; }
 .hyperlink { -fx-text-fill: -fx-accent; }
 .check-box { -fx-text-fill: -ink; }
+.dua-toolbar .button, .dua-toolbar .menu-button { -fx-padding: 7 10; -fx-background-radius: 7; }
 .progress-bar > .bar { -fx-background-color: -fx-accent; }
