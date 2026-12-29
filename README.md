@@ -4,10 +4,15 @@ An offline-first Windows Quran reader and player, implemented with Java 25,
 JavaFX and SQLite. Arabic is the default interface; English and dark/light themes
 are available from the header.
 
-On smaller windows, use **Reciters / القراء** to choose or search for a reader and
-**Reading options / خيارات القراءة** for repeat, speed, tafsir and bookmarks.
-The **Page / الصفحة** selector keeps every page accessible. Settings and Duas
-use the full window width, and their content scrolls vertically.
+The button beside the app name shows the current reciter and opens a searchable
+list. On smaller windows, **Reading options / خيارات القراءة** holds repeat, speed
+and tafsir, and an icon bar keeps every page accessible. Settings and Duas use the
+full window width, and their content scrolls vertically. The window reopens at its
+last size and position.
+
+Hover over or select an ayah to play it, read its tafsir or bookmark it. Shortcuts:
+Space plays or pauses, Ctrl+F searches, Ctrl +/− (or Ctrl and the mouse wheel)
+changes the text size, Ctrl+D bookmarks the selected ayah and Enter plays it.
 
 ## Use the Windows application
 
@@ -30,13 +35,13 @@ Java is included; users do not need to install a JDK.
 5. Double-click an ayah (or select it and press Enter) to jump to it when timing
    data is available. Follow recitation scrolls to the highlighted ayah.
 
-The **On this device** selector lists only reciters with at least one completed
+**Downloaded only** in the reciter list shows only reciters with at least one completed
 surah download, along with their downloaded surah count. Choosing a reciter opens
 the current surah if it is downloaded, otherwise the most recently listened-to
 downloaded surah, or their first downloaded surah. A check mark in the surah list
 identifies downloaded recordings for the selected reciter.
 
-The **Suggestions** tab saves a local draft and sends directly through Web3Forms
+**Settings → Suggestions** saves a local draft and sends directly through Web3Forms
 when the user presses Send. It requires internet access, hides the destination
 email, and does not include reading history or credentials. Failed requests keep
 the draft. There are no automatic retries that could send duplicate messages.

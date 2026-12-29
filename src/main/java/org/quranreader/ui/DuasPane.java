@@ -36,15 +36,15 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
         status.visibleProperty().bind(status.textProperty().isNotEmpty());status.managedProperty().bind(status.visibleProperty());
         statusListener=(o,old,value)->status.setText(value.isEmpty()?"":i18n.text(value));
         controller.statusProperty().addListener(statusListener);statusListener.changed(null,"",controller.statusProperty().get());
-        list.setId("dua-list");list.setPrefHeight(300);list.setPlaceholder(label("duaEmpty"));
-        list.setCellFactory(view->new ListCell<>(){
-            {setWrapText(true);prefWidthProperty().bind(list.widthProperty().subtract(24));setMinWidth(0);}
-            @Override protected void updateItem(DuaLibrary.Entry entry,boolean empty) {
-                super.updateItem(entry,empty);
-                if(empty||entry==null){setText(null);return;}
-                String preview=entry.text().length()>180?entry.text().substring(0,180)+"…":entry.text();
-                setText(preview+"\n"+controller.source(entry,i18n));
-            }
+        list.setId("dua-list");list.setPrefHeight(380);list.setPlaceholder(label("duaEmpty"));
+        list.setCellFactory(view->{
+            var passage=new PassageView(false);
+            return new WrappedCell<>(list,passage){
+                @Override protected void show(DuaLibrary.Entry entry) {
+                    String preview=entry.text().length()>180?entry.text().substring(0,180)+"…":entry.text();
+                    passage.show(preview,controller.source(entry,i18n),controller.library().isQuran(entry));
+                }
+            };
         });
         var add=button("duaAdd",()->edit(null));add.setId("dua-add");
         var addQuran=menuItem("duaAddQuran",()->{
@@ -154,8 +154,7 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
         dialog.showAndWait();saveButton.disableProperty().unbind();
     }
     private void decorate(Dialog<?> dialog) {
-        dialog.initOwner(getScene().getWindow());dialog.getDialogPane().getStylesheets().setAll(getScene().getStylesheets());
-        if(getScene().getRoot().getStyleClass().contains("dark"))dialog.getDialogPane().getStyleClass().add("dark");
+        LayoutSupport.theme(dialog,getScene());
         dialog.getDialogPane().setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
         dialog.setHeaderText(null);
     }

@@ -4,7 +4,6 @@ import com.google.gson.reflect.TypeToken;
 import java.io.*;
 import java.nio.channels.*;
 import java.nio.file.*;
-import java.text.Normalizer;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
@@ -18,9 +17,10 @@ import javafx.geometry.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
+import javafx.scene.input.*;
 import javafx.scene.layout.*;
 import javafx.scene.text.Font;
-import javafx.stage.Stage;
+import javafx.stage.*;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 import org.quranreader.data.*;
@@ -45,9 +45,12 @@ public final class QuranReaderApp extends Application {
     private TabPane tabs;
     private ReaderPane reader;
     private DownloadsPane library;
-    private ComboBox<Recitation> reciters;
-    private ComboBox<Recitation> localReciters;
-    private TextField findReciter;
+    private ReciterPicker reciters;
+    private Button reciterChoice;
+    private Dialog<Void> reciterDialog;
+    private TextField surahSearch;
+    private Slider fontSlider;
+    private Rectangle2D windowBounds;
     private SuggestionsPane suggestions;
     private FeedbackController feedback;
     private UpdateController updates;
@@ -55,7 +58,8 @@ public final class QuranReaderApp extends Application {
     private DuaController duas;
     private DuasPane duasPane;
     private ListView<QuranText.Surah> surahs;
-    private Label notice,connection;
+    private Label notice;
+    private String connection="cached";
     private Recitation selectedRecitation;
     private int selectedSurah=1;
     private String playingCode;
@@ -118,7 +122,7 @@ public final class QuranReaderApp extends Application {
             });
             buildScene();
             var icon=getClass().getResource("/images/quran.png");if(icon!=null)stage.getIcons().add(new Image(icon.toExternalForm()));
-            stage.setMinWidth(900);stage.setMinHeight(600);stage.show();
+            stage.setMinWidth(900);stage.setMinHeight(600);restoreWindow();stage.show();surahs.scrollTo(Math.max(0,selectedSurah-3));
             prepareSelection(false);
             refreshCatalogue();
             updates.start();
@@ -153,66 +157,28 @@ public final class QuranReaderApp extends Application {
         Button updateNotice=new Button(i18n.text("updatesReady"));
         updateNotice.visibleProperty().bind(updates.stateProperty().isEqualTo(UpdateController.State.READY));
         updateNotice.managedProperty().bind(updateNotice.visibleProperty());
+        updateNotice.setMinWidth(Region.USE_PREF_SIZE);
         updateNotice.setOnAction(e -> tabs.getSelectionModel().select(4));
         HBox brandRow=new HBox(14,new VBox(4,brand,tagline),space,updateNotice,theme,language);brandRow.setAlignment(Pos.CENTER_LEFT);
-        findReciter=new TextField();findReciter.setPromptText(i18n.text("searchReciter"));findReciter.setPrefWidth(200);findReciter.setId("reciter-search");
-        reciters=new ComboBox<>();reciters.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(reciters,Priority.ALWAYS);
-        reciters.setId("reciter-choice");reciters.setAccessibleText(i18n.text("reciter"));
-        reciters.setConverter(new StringConverter<>(){
-            public String toString(Recitation r){return r==null?"":recitationName(r);}
-            public Recitation fromString(String value){return null;}
+        reciters=new ReciterPicker(i18n,this::recitationName,(chosen,localOnly) -> {
+            if(reciterDialog!=null)reciterDialog.close();
+            if(localOnly||!chosen.equals(selectedRecitation))chooseRecitation(chosen,localOnly);
+        },this::refreshCatalogue);
+        if(catalogue.isEmpty())connection="noCatalogue";
+        reciters.status(i18n.text(connection));
+        reciterChoice=new Button();reciterChoice.setId("reciter-options");reciterChoice.setMinWidth(0);
+        reciterChoice.setTooltip(new Tooltip(i18n.text("reciterOptions")));
+        reciterChoice.setOnAction(e -> {
+            reciterDialog=LayoutSupport.window(stage.getScene(),i18n,i18n.text("reciterOptions"),reciters,560,600);
+            Platform.runLater(reciters::open);
+            try {reciterDialog.showAndWait();} finally {reciterDialog.getDialogPane().setContent(null);reciterDialog=null;}
         });
-        reciters.getItems().setAll(catalogue);reciters.setValue(selectedRecitation);
-        findReciter.textProperty().addListener((o,old,value) -> {
-            var selected=selectedRecitation;syncing=true;
-            String query=normalize(value);
-            reciters.getItems().setAll(catalogue.stream().filter(r -> normalize(r.nameAr()+" "+r.nameEn()+" "+r.style()).contains(query)).toList());
-            reciters.setValue(selected);syncing=false;
-        });
-        reciters.setOnAction(e -> {
-            if(syncing||reciters.getValue()==null||reciters.getValue().equals(selectedRecitation))return;
-            chooseRecitation(reciters.getValue(),false);
-        });
-        Button refresh=button("refresh",this::refreshCatalogue);refresh.setId("refresh-catalogue");
-        reciters.setPrefWidth(450);reciters.setMinWidth(0);
-        FlowPane selector=new FlowPane(10,8,LayoutSupport.field(i18n.text("reciter"),reciters),findReciter,refresh);
-        selector.setAlignment(Pos.CENTER_LEFT);
-        connection=new Label(i18n.text(catalogue.isEmpty()?"noCatalogue":"cached"));connection.getStyleClass().add("muted");connection.setWrapText(true);
-        localReciters=new ComboBox<>();localReciters.setId("local-reciters");
-        localReciters.setPromptText(i18n.text("localRecitersPrompt"));localReciters.setPrefWidth(400);localReciters.setMinWidth(200);
-        localReciters.setAccessibleText(i18n.text("localReciters"));
-        localReciters.setConverter(new StringConverter<>(){
-            public String toString(Recitation r){return r==null?"":recitationName(r)+" · "+i18n.text("localSurahCount",LocalRecitations.surahs(r.code(),downloads.values()).size());}
-            public Recitation fromString(String value){return null;}
-        });
-        localReciters.setOnAction(e -> {
-            var source=localReciters;
-            var chosen=source.getValue();
-            if(syncing||chosen==null)return;
-            // Let the popup finish its selection notification before resetting its items/value.
-            Platform.runLater(() -> {
-                if(!closing&&localReciters==source)chooseRecitation(chosen,true);
-            });
-        });
-        connection.setMaxWidth(450);
-        FlowPane availability=new FlowPane(10,8,LayoutSupport.field(i18n.text("localReciters"),localReciters),connection);
-        availability.setAlignment(Pos.CENTER_LEFT);
-        VBox reciterContent=new VBox(12,selector,availability),reciterHolder=new VBox(reciterContent);
-        Button reciterOptions=new Button(i18n.text("reciterOptions"));reciterOptions.setId("reciter-options");
-        reciterOptions.setMinWidth(Region.USE_PREF_SIZE);brandRow.getChildren().add(2,reciterOptions);
-        reciterOptions.setOnAction(e->{
-            reciterHolder.getChildren().clear();
-            try {LayoutSupport.dialog(root,i18n,i18n.text("reciterOptions"),reciterContent);}
-            finally {reciterHolder.getChildren().add(reciterContent);}
-        });
-        VBox header=new VBox(10,brandRow,reciterHolder);header.getStyleClass().add("header");root.setTop(header);
+        brandRow.getChildren().add(1,reciterChoice);
+        var header=new VBox(brandRow);header.getStyleClass().add("header");root.setTop(header);
         VBox surahSidebar=sidebar();root.setLeft(surahSidebar);
-        Runnable resizeHeader=()->{
+        Runnable resizeHeader=() -> {
             boolean compact=root.getWidth()<1150||root.getHeight()<820;
-            LayoutSupport.shown(reciterHolder,!compact);LayoutSupport.shown(reciterOptions,compact);LayoutSupport.shown(tagline,!compact);
-            header.setStyle(compact?"-fx-padding: 8 14;":"");
-            brand.setStyle(compact?"-fx-font-size: 22px;":"");
-            surahSidebar.setPrefWidth(compact?210:245);
+            LayoutSupport.shown(tagline,!compact);surahSidebar.setPrefWidth(compact?210:245);
         };
         root.widthProperty().addListener((o,old,value)->resizeHeader.run());
         root.heightProperty().addListener((o,old,value)->resizeHeader.run());resizeHeader.run();
@@ -221,7 +187,15 @@ public final class QuranReaderApp extends Application {
             public void previous(){selectSurah(Math.max(1,selectedSurah-1),false);}
             public void next(){selectSurah(Math.min(114,selectedSurah+1),false);}
             public void reading(int surah,int ayah){store.reading(surah,ayah,false);}
-            public void bookmark(int surah,int ayah){store.toggleBookmark(surah,ayah);message("bookmarkSaved");}
+            public void bookmark(int surah,int ayah){
+                store.toggleBookmark(surah,ayah);message(bookmarks(surah).contains(ayah)?"bookmarkAdded":"bookmarkRemoved");
+            }
+            public Set<Integer> bookmarks(int surah){
+                return store.bookmarks().stream().filter(b -> b.surah()==surah).map(Store.Bookmark::ayah)
+                        .collect(java.util.stream.Collectors.toSet());
+            }
+            public void notice(String key){message(key);}
+            public void zoom(int direction){zoomText(direction);}
             public void markRead(int surah){store.reading(surah,quran.surah(surah).verses().size(),true);message("markedRead");}
             public void setting(String key,String value){store.setPreference(key,value);}
             public void tafsir(int surah,int ayah){openTafsir(surah,ayah);}
@@ -241,7 +215,7 @@ public final class QuranReaderApp extends Application {
         library.recitation(selectedRecitation);
         tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         suggestions=new SuggestionsPane(i18n,feedback);
-        tabs.getTabs().addAll(tab("read",reader),tab("library",library),tab("history",historyPane()),tab("bookmarks",bookmarksPane()),tab("settings",settingsPane()),tab("suggestions",suggestions));
+        tabs.getTabs().addAll(tab("read",reader),tab("library",library),tab("history",historyPane()),tab("bookmarks",bookmarksPane()),tab("settings",settingsPane()));
         if(duas!=null){duasPane=new DuasPane(i18n,duas);tabs.getTabs().add(tab("duas",duasPane));}
         else tabs.getTabs().add(tab("duas",wrapped("duaDataError")));
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,old,value) -> {
@@ -250,35 +224,31 @@ public final class QuranReaderApp extends Application {
         });
         root.setCenter(new AdaptiveTabs(tabs,i18n));
         notice=new Label(i18n.text("welcome"));notice.getStyleClass().add("notice");notice.setWrapText(true);
-        notice.setPadding(new Insets(9,24,9,24));root.setBottom(notice);
+        notice.setMaxWidth(Double.MAX_VALUE);notice.setPadding(new Insets(6,24,6,24));root.setBottom(notice);
         Scene scene=stage.getScene();
-        if(scene==null){scene=new Scene(root,1260,900);stage.setScene(scene);}else scene.setRoot(root);
+        if(scene==null){scene=new Scene(root,1260,900);stage.setScene(scene);scene.addEventFilter(KeyEvent.KEY_PRESSED,this::shortcut);}else scene.setRoot(root);
         scene.getStylesheets().setAll(Objects.requireNonNull(getClass().getResource("/org/quranreader/app.css")).toExternalForm());
         stage.setTitle(i18n.text("app"));applyTheme();syncing=false;
-        showReader();refreshHistory();refreshLocalReciters();tabs.getSelectionModel().select(selectedTab);
+        showReader();refreshHistory();refreshReciters();tabs.getSelectionModel().select(selectedTab);
+        // The page joins the window only once the tabs are laid out.
+        if(selectedTab==0)Platform.runLater(reader::focusText);
     }
 
     private void openTafsir(int surah,int ayah) {
         if(tafsir==null) {
             var error=new Alert(Alert.AlertType.ERROR,i18n.text("tafsirUnavailable"));
-            error.initOwner(stage);error.setHeaderText(i18n.text("tafsir"));error.showAndWait();return;
+            LayoutSupport.theme(error,stage.getScene());error.setHeaderText(i18n.text("tafsir"));error.showAndWait();return;
         }
         var pane=new TafsirPane(i18n,tafsir,quran.surah(surah),ayah,numberPreference("fontSize",32,22,48),value -> {
             reader.selectAyah(value);store.reading(surah,value,false);
         },url -> getHostServices().showDocument(url));
-        var dialog=new Dialog<Void>();dialog.initOwner(stage);dialog.setTitle(i18n.text("tafsirTitle"));dialog.setResizable(true);
-        var container=dialog.getDialogPane();container.setContent(pane);
-        container.getStylesheets().setAll(stage.getScene().getStylesheets());if(isDark())container.getStyleClass().add("dark");
-        container.setNodeOrientation(root.getNodeOrientation());
-        container.setPrefSize(Math.min(850,stage.getWidth()-60),Math.min(760,stage.getHeight()-60));
-        container.getButtonTypes().add(new ButtonType(i18n.text("close"),ButtonBar.ButtonData.CANCEL_CLOSE));
-        dialog.showAndWait();
+        LayoutSupport.window(stage.getScene(),i18n,i18n.text("tafsirTitle"),pane,850,760).showAndWait();
     }
 
     private VBox sidebar() {
         Label heading=new Label(i18n.text("surahs"));heading.getStyleClass().add("section-title");
-        TextField search=new TextField();search.setPromptText(i18n.text("search"));search.setId("surah-search");
-        surahs=new ListView<>();surahs.setId("surah-list");surahs.setFixedCellSize(55);
+        TextField search=new TextField();surahSearch=search;search.setPromptText(i18n.text("search"));search.setId("surah-search");
+        surahs=new ListView<>();surahs.setId("surah-list");surahs.setFixedCellSize(46);
         var filtered=new FilteredList<>(FXCollections.observableArrayList(quran.surahs()));
         surahs.setItems(filtered);surahs.setPlaceholder(new Label(i18n.text("noMatches")));
         surahs.setCellFactory(view -> new ListCell<>(){
@@ -342,13 +312,14 @@ public final class QuranReaderApp extends Application {
     }
     private Node bookmarksPane(){
         bookmarkList=new ListView<>();bookmarkList.setPlaceholder(new Label(i18n.text("noBookmarks")));
-        bookmarkList.setCellFactory(v -> new ListCell<>(){
-            @Override protected void updateItem(Store.Bookmark b,boolean empty){
-                super.updateItem(b,empty);
-                setText(empty||b==null?null:quran.surah(b.surah()).name(i18n.arabic())+" · "+i18n.text("ayah",b.ayah())+
-                        "\n"+quran.surah(b.surah()).verses().get(b.ayah()-1).text());
-                setWrapText(true);
-            }
+        bookmarkList.setCellFactory(v -> {
+            var passage=new PassageView(true);
+            return new WrappedCell<>(bookmarkList,passage){
+                @Override protected void show(Store.Bookmark b){
+                    passage.show(quran.surah(b.surah()).verses().get(b.ayah()-1).text(),
+                            quran.surah(b.surah()).name(i18n.arabic())+" · "+i18n.text("ayah",b.ayah()),true);
+                }
+            };
         });
         bookmarkList.setOnMouseClicked(e -> {if(e.getClickCount()==2){
             var b=bookmarkList.getSelectionModel().getSelectedItem();if(b!=null){
@@ -365,7 +336,13 @@ public final class QuranReaderApp extends Application {
         CheckBox next=new CheckBox(i18n.text("autoNext"));next.setSelected(Boolean.parseBoolean(store.getPreference("autoNext","false")));
         next.setOnAction(e -> store.setPreference("autoNext",Boolean.toString(next.isSelected())));
         Slider font=new Slider(22,48,numberPreference("fontSize",32,22,48));font.setShowTickLabels(true);font.setMajorTickUnit(6);font.setBlockIncrement(2);
-        font.valueProperty().addListener((o,old,value) -> {store.setPreference("fontSize",value.toString());reader.fontSize(value.doubleValue());});
+        fontSlider=font;font.setId("font-size");
+        Runnable saveFont=() -> store.setPreference("fontSize",Double.toString(font.getValue()));
+        font.valueProperty().addListener((o,old,value) -> {
+            reader.fontSize(Math.rint(value.doubleValue()));if(!font.isValueChanging())saveFont.run();
+        });
+        // A drag passes through many sizes; only the final one is worth writing to disk.
+        font.valueChangingProperty().addListener((o,old,changing) -> {if(!changing)saveFont.run();});
         Button folder=button("openFolder",() -> getHostServices().showDocument(paths.audio().toUri().toString()));
         Label storage=new Label(paths.audio().toString());storage.setWrapText(true);storage.getStyleClass().add("muted");
         Label credits=new Label(i18n.text("creditsText"));credits.setWrapText(true);
@@ -377,8 +354,7 @@ public final class QuranReaderApp extends Application {
             try(var input=getClass().getResourceAsStream("/licenses/Amiri-OFL.txt")){
                 var area=new TextArea(new String(Objects.requireNonNull(input).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
                 area.setEditable(false);area.setWrapText(true);
-                Dialog<Void> dialog=new Dialog<>();dialog.initOwner(stage);dialog.setTitle(i18n.text("fontLicense"));
-                dialog.getDialogPane().setContent(area);dialog.getDialogPane().getButtonTypes().add(new ButtonType(i18n.text("close"),ButtonBar.ButtonData.CANCEL_CLOSE));dialog.showAndWait();
+                LayoutSupport.window(stage.getScene(),i18n,i18n.text("fontLicense"),area,650,520).showAndWait();
             }catch(IOException e){message("loadError");}
         });
         updatesPane=new UpdatesPane(i18n,updates,() -> {
@@ -387,8 +363,8 @@ public final class QuranReaderApp extends Application {
                 catch(IOException failure) { throw new UncheckedIOException(failure); }
             });
         });
-        VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),
-                label("storage"),storage,folder,wrapped("privacy"),new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
+        VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
+                label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
         box.setPadding(new Insets(18));box.setMaxWidth(850);
         ScrollPane scroll=LayoutSupport.scrollForm(box);scroll.setId("settings-pane");return scroll;
     }
@@ -396,21 +372,79 @@ public final class QuranReaderApp extends Application {
     private void chooseRecitation(Recitation recitation,boolean localOnly){
         savePosition();selectedRecitation=recitation;store.setPreference("recitation",recitation.code());
         int number=localOnly?LocalRecitations.startingSurah(recitation.code(),selectedSurah,downloads.values(),store.history()):selectedSurah;
-        syncing=true;reciters.setValue(recitation);syncing=false;
-        library.recitation(recitation);refreshLocalReciters();surahs.refresh();
+        library.recitation(recitation);refreshReciters();surahs.refresh();
         selectSurah(number,false);
         if(localOnly)tabs.getSelectionModel().select(0);
     }
-    private void refreshLocalReciters(){
-        if(localReciters==null)return;
-        boolean previous=syncing;syncing=true;
-        var available=LocalRecitations.available(catalogue,downloads.values());
-        if(!localReciters.getItems().equals(available))localReciters.getItems().setAll(available);
-        // This is a quick action, so the same reciter can be chosen again from any tab.
-        localReciters.setValue(null);
-        localReciters.setDisable(available.isEmpty());
-        localReciters.setPromptText(i18n.text(available.isEmpty()?"noLocalReciters":"localRecitersPrompt"));
-        syncing=previous;
+    private void refreshReciters(){
+        if(reciters==null)return;
+        reciters.update(catalogue,downloads.values(),selectedRecitation);
+        reciterChoice.setText((selectedRecitation==null?i18n.text("reciterOptions"):recitationName(selectedRecitation))+"  ▾");
+    }
+    private void connection(String key){connection=key;if(reciters!=null)reciters.status(i18n.text(key));}
+
+    private void shortcut(KeyEvent e){
+        if(e.getCode()==KeyCode.SPACE&&!e.isShortcutDown()&&!e.isAltDown()){
+            // Space keeps its normal meaning in text fields and on focused controls.
+            var focus=stage.getScene().getFocusOwner();
+            if(focus instanceof TextInputControl||focus instanceof ButtonBase||focus instanceof ComboBoxBase<?>
+                    ||focus instanceof Spinner<?>||focus instanceof TitledPane||focus!=null&&focus.getStyleClass().contains("title"))return;
+            if(player.stateProperty().get()==SurahPlayer.State.EMPTY)message("downloadToPlay");else reader.togglePlayback();
+            e.consume();return;
+        }
+        if(!e.isShortcutDown()||e.isAltDown())return;
+        boolean larger=e.getCode()==KeyCode.ADD||e.getCode()==KeyCode.PLUS||e.getCode()==KeyCode.EQUALS||character(e,"+");
+        boolean smaller=e.getCode()==KeyCode.SUBTRACT||e.getCode()==KeyCode.MINUS||character(e,"-");
+        if(larger||smaller)zoomText(larger?1:-1);
+        else if(e.getCode()==KeyCode.F){
+            if(tabs.getSelectionModel().getSelectedIndex()==1)library.focusSearch();
+            else {
+                if(tabs.getSelectionModel().getSelectedIndex()>=4)tabs.getSelectionModel().select(0);
+                surahSearch.requestFocus();surahSearch.selectAll();
+            }
+        }
+        else if(e.getCode()==KeyCode.D&&tabs.getSelectionModel().getSelectedIndex()==0)reader.toggleBookmark();
+        else return;
+        e.consume();
+    }
+    /** Keyboard layouts such as AZERTY place these symbols on digit keys. */
+    private static boolean character(KeyEvent e,String symbol){
+        return new KeyCharacterCombination(symbol,KeyCombination.SHORTCUT_DOWN,KeyCombination.SHIFT_ANY).match(e);
+    }
+    private void zoomText(int direction){
+        fontSlider.setValue(Math.clamp(Math.rint(fontSlider.getValue())+direction*2,fontSlider.getMin(),fontSlider.getMax()));
+    }
+
+    private void restoreWindow(){
+        try {
+            var saved=Arrays.stream(store.getPreference("window","").split(",")).mapToDouble(Double::parseDouble).toArray();
+            var screens=saved.length==4?Screen.getScreensForRectangle(saved[0],saved[1],saved[2],saved[3]):List.<Screen>of();
+            if(!screens.isEmpty()){
+                // The saved monitor may now be smaller, or arranged differently.
+                var area=screens.getFirst().getVisualBounds();
+                double width=Math.clamp(saved[2],Math.min(900,area.getWidth()),area.getWidth());
+                double height=Math.clamp(saved[3],Math.min(600,area.getHeight()),area.getHeight());
+                stage.setWidth(width);stage.setHeight(height);
+                stage.setX(Math.clamp(saved[0],area.getMinX(),area.getMaxX()-width));
+                stage.setY(Math.clamp(saved[1],area.getMinY(),area.getMaxY()-height));
+            }
+        } catch(NumberFormatException ignored){} // First start, or an unreadable preference: use the default size.
+        stage.setMaximized(Boolean.parseBoolean(store.getPreference("windowMaximized","false")));
+        // Bounds and the maximized flag change separately, so record only once both have settled.
+        var settled=new PauseTransition(Duration.millis(300));
+        settled.setOnFinished(e -> {
+            if(!stage.isMaximized()&&!stage.isIconified()&&stage.isShowing())
+                windowBounds=new Rectangle2D(stage.getX(),stage.getY(),stage.getWidth(),stage.getHeight());
+        });
+        for(var property:List.of(stage.xProperty(),stage.yProperty(),stage.widthProperty(),stage.heightProperty()))
+            property.addListener((o,old,value) -> settled.playFromStart());
+    }
+    private void saveWindow(){
+        if(store==null||stage==null)return;
+        try {
+            if(windowBounds!=null)store.setPreference("window",windowBounds.getMinX()+","+windowBounds.getMinY()+","+windowBounds.getWidth()+","+windowBounds.getHeight());
+            store.setPreference("windowMaximized",Boolean.toString(stage.isMaximized()));
+        } catch(RuntimeException e){e.printStackTrace();}
     }
     private void selectSurah(int number,boolean autoplay){
         savePosition();selectedSurah=number;store.setPreference("surah",Integer.toString(number));
@@ -425,7 +459,7 @@ public final class QuranReaderApp extends Application {
         if(selectedRecitation==null){message("selectReciter");return;}
         Recitation recitation=selectedRecitation;int number=selectedSurah;
         Download entry=downloads.get(recitation.code()+":"+number);
-        if(entry==null||!entry.ready()){message("downloadToPlay");return;}
+        if(entry==null||!entry.ready()){message("welcome");return;}
         message("checking");
         selectionRequest=io.submit(() -> {
             try {
@@ -448,7 +482,7 @@ public final class QuranReaderApp extends Application {
                     if(generation!=selectionGeneration)return;
                     var failed=new Download(entry.code(),entry.surah(),entry.quality(),"failed",entry.bytes(),entry.total(),
                             entry.path(),entry.hash(),e.getMessage(),entry.timingsJson());
-                    store.download(failed);downloads.put(failed.key(),failed);library.refresh();refreshLocalReciters();surahs.refresh();message("missingFile");
+                    store.download(failed);downloads.put(failed.key(),failed);library.refresh();refreshReciters();surahs.refresh();showDownload();message("missingFile");
                 });
             }
         });
@@ -457,7 +491,12 @@ public final class QuranReaderApp extends Application {
         if(reader==null)return;
         int ayah=store.readings().stream().filter(r -> r.surah()==selectedSurah).findFirst().map(Store.Reading::ayah).orElse(1);
         reader.show(quran.surah(selectedSurah),selectedRecitation==null?null:recitationName(selectedRecitation),ayah);
-        reader.setDownloadAvailable(selectedRecitation!=null&&selectedRecitation.surahs().contains(selectedSurah));
+        showDownload();
+    }
+    private void showDownload(){
+        if(reader==null)return;
+        reader.download(selectedRecitation!=null&&selectedRecitation.surahs().contains(selectedSurah),
+                selectedRecitation==null?null:downloads.get(selectedRecitation.code()+":"+selectedSurah));
     }
     private void enqueue(int number){
         if(selectedRecitation==null){message("selectReciter");return;}
@@ -471,10 +510,12 @@ public final class QuranReaderApp extends Application {
     private void onDownload(Download d){
         Download previous=downloads.get(d.key());
         if(d.status().equals("removed"))downloads.remove(d.key());else downloads.put(d.key(),d);
-        if(library!=null)library.refresh();
+        // Stored files change rarely; ordinary progress only touches the row concerned.
         if(d.ready()||previous!=null&&previous.ready()||d.status().equals("removed")){
-            refreshLocalReciters();if(surahs!=null)surahs.refresh();
-        }
+            if(library!=null)library.refresh();
+            refreshReciters();if(surahs!=null)surahs.refresh();
+        }else if(library!=null)library.progress(d);
+        if(selectedRecitation!=null&&d.code().equals(selectedRecitation.code())&&d.surah()==selectedSurah)showDownload();
         if(d.ready()&&selectedRecitation!=null&&d.code().equals(selectedRecitation.code())&&d.surah()==selectedSurah)prepareSelection(false);
         if(d.status().equals("failed"))message("downloadError");
     }
@@ -496,7 +537,7 @@ public final class QuranReaderApp extends Application {
     private void refreshCatalogue(){
         if(api==null||closing)return;
         if(catalogueRequest!=null&&!catalogueRequest.isDone())return;
-        if(connection!=null)connection.setText(i18n.text("connecting"));
+        connection("connecting");
         catalogueRequest=io.submit(() -> {
             try{
                 var result=api.catalogue(true);
@@ -511,13 +552,11 @@ public final class QuranReaderApp extends Application {
                         String code=selectedRecitation.code();
                         selectedRecitation=result.stream().filter(r -> r.code().equals(code)).findFirst().orElse(selectedRecitation);
                     }
-                    String query=normalize(findReciter.getText());
-                    syncing=true;reciters.getItems().setAll(catalogue.stream().filter(r -> normalize(r.nameAr()+" "+r.nameEn()+" "+r.style()).contains(query)).toList());reciters.setValue(selectedRecitation);syncing=false;
-                    refreshLocalReciters();library.recitation(selectedRecitation);connection.setText(i18n.text("online"));
+                    refreshReciters();library.recitation(selectedRecitation);showDownload();connection("online");
                 });
             }catch(Exception e){
                 if(Thread.currentThread().isInterrupted())return;
-                fx(() -> connection.setText(i18n.text(catalogue.isEmpty()?"noCatalogue":"cached")));
+                fx(() -> connection(catalogue.isEmpty()?"noCatalogue":"cached"));
             }
         });
     }
@@ -531,27 +570,24 @@ public final class QuranReaderApp extends Application {
     private Button button(String key,Runnable action){Button b=new Button(i18n.text(key));b.setOnAction(e -> action.run());return b;}
     private Label label(String key){Label l=new Label(i18n.text(key));l.getStyleClass().add("section-title");return l;}
     private Label wrapped(String key){Label l=new Label(i18n.text(key));l.setWrapText(true);l.getStyleClass().add("muted");return l;}
-    private Tab tab(String key,Node content){return new Tab(i18n.text(key),content);}
+    private Tab tab(String key,Node content){var tab=new Tab(i18n.text(key),content);tab.setUserData(key);return tab;}
     private String recitationName(Recitation r){return r.name(i18n.arabic())+" · "+i18n.text(r.style());}
     private String date(long time){return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(i18n.locale()).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
     private void message(String key){if(notice!=null)notice.setText(i18n.text(key));}
     private void fx(Runnable work){Platform.runLater(() -> {if(!closing)work.run();});}
     private boolean confirm(String message){
-        Alert dialog=new Alert(Alert.AlertType.CONFIRMATION);dialog.initOwner(stage);
+        Alert dialog=new Alert(Alert.AlertType.CONFIRMATION);LayoutSupport.theme(dialog,stage.getScene());
         dialog.setTitle(i18n.text("confirm"));dialog.setHeaderText(null);dialog.setContentText(message);
         var yes=new ButtonType(i18n.text("ok"),ButtonBar.ButtonData.OK_DONE);
         var no=new ButtonType(i18n.text("cancel"),ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getButtonTypes().setAll(yes,no);dialog.getDialogPane().setNodeOrientation(root.getNodeOrientation());
+        dialog.getButtonTypes().setAll(yes,no);
         return dialog.showAndWait().orElse(no)==yes;
     }
     private double numberPreference(String key,double fallback,double min,double max){
         try{double v=Double.parseDouble(store.getPreference(key,Double.toString(fallback)));return Double.isFinite(v)?Math.clamp(v,min,max):fallback;}
         catch(NumberFormatException e){return fallback;}
     }
-    private static String normalize(String value){
-        return Normalizer.normalize(value,Normalizer.Form.NFKD).replaceAll("\\p{M}","").replace("ـ","")
-                .replace('أ','ا').replace('إ','ا').replace('آ','ا').toLowerCase(Locale.ROOT).trim();
-    }
+    private static String normalize(String value){return I18n.normalize(value);}
     @Override public void stop(){
         closing=true;
         if(duasPane!=null)duasPane.close();
@@ -563,7 +599,7 @@ public final class QuranReaderApp extends Application {
         if(feedback!=null)feedback.close();
         if(updates!=null)updates.close();
         if(updatesPane!=null)updatesPane.close();
-        savePosition();
+        savePosition();saveWindow();
         if(player!=null)player.close();
         if(manager!=null)manager.close();
         io.shutdownNow();

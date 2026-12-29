@@ -20,6 +20,8 @@ import org.quranreader.data.QuranText;
 import org.quranreader.data.TafsirText;
 import org.quranreader.data.Store;
 import org.quranreader.data.DuaLibrary;
+import org.quranreader.model.Download;
+import org.quranreader.model.Recitation;
 import org.quranreader.net.FeedbackClient;
 import org.quranreader.ui.*;
 
@@ -54,7 +56,7 @@ class ReaderLayoutTest {
                     };
                     var reader=new ReaderPane(i18n,player,actions,48,true,1);
                     var tabs=new TabPane();tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-                    for(String key:new String[]{"read","library","history","bookmarks","settings","suggestions","duas"})
+                    for(String key:new String[]{"read","library","history","bookmarks","settings","duas"})
                         tabs.getTabs().add(new Tab(i18n.text(key),key.equals("read")?reader:new StackPane()));
                     var adaptive=new AdaptiveTabs(tabs,i18n);var root=new StackPane(adaptive);
                     root.setNodeOrientation(i18n.arabic()?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
@@ -67,11 +69,12 @@ class ReaderLayoutTest {
                     assertTrue(reader.lookup("#reading-options").isVisible());
                     assertTrue(reader.lookup("#play").isVisible());
                     assertSame(reader,adaptive.getCenter());assertNull(tabs.getParent());
-                    @SuppressWarnings("unchecked") var pages=(ComboBox<Tab>)adaptive.lookup("#page-choice");
-                    assertEquals(7,pages.getItems().size());
-                    pages.setValue(tabs.getTabs().get(6));assertEquals(6,tabs.getSelectionModel().getSelectedIndex());
+                    var pages=((javafx.scene.layout.HBox)adaptive.lookup("#page-bar")).getChildren().stream().map(n->(ToggleButton)n).toList();
+                    assertEquals(6,pages.size());
+                    pages.get(5).fire();assertEquals(5,tabs.getSelectionModel().getSelectedIndex());
                     assertSame(reader,tabs.getTabs().getFirst().getContent(),"Switching pages must restore the original reader instance");
-                    tabs.getSelectionModel().select(4);assertEquals(tabs.getTabs().get(4),pages.getValue());
+                    tabs.getSelectionModel().select(4);assertTrue(pages.get(4).isSelected());
+                    pages.get(4).fire();assertTrue(pages.get(4).isSelected(),"The current page must stay marked");
                     tabs.getSelectionModel().selectFirst();
                     root.resize(1200,1000);settleResponsiveLayout(root);
                     assertFalse(reader.lookup("#reading-options").isVisible());
@@ -315,6 +318,117 @@ class ReaderLayoutTest {
                         "Virtualized cell must contain its complete row");
             }
             player.close();
+        });
+    }
+    private static class NoActions implements ReaderPane.Actions {
+        public void download(){} public void previous(){} public void next(){}
+        public void reading(int s,int a){} public void bookmark(int s,int a){}
+        public void markRead(int s){} public void setting(String k,String v){} public void tafsir(int s,int a){}
+    }
+    private static Download item(int surah,String status,long bytes) {
+        return new Download("test/r1",surah,"original",status,bytes,100,"","","","");
+    }
+    @Test void mainButtonOffersDownloadUntilTheSurahIsStored() throws Exception {
+        var quran=new QuranText();
+        fx(()->{
+            var player=new SurahPlayer();var requested=new AtomicInteger();var i18n=new I18n("en");
+            var reader=new ReaderPane(i18n,player,new NoActions(){@Override public void download(){requested.incrementAndGet();}},32,true,1);
+            new Scene(new StackPane(reader),1000,700);reader.show(quran.surah(1),"Test",1);
+            var play=(Button)reader.lookup("#play");
+            var root=(StackPane)reader.getScene().getRoot();
+            reader.getScene().getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+            for(double width:new double[]{690,960,1015,1650}) {
+                root.resize(width,700);settleResponsiveLayout(root);
+                var next=reader.lookupAll(".button").stream().filter(n->i18n.text("next").equals(n.getAccessibleText())).findFirst().orElseThrow();
+                double end=next.localToScene(next.getBoundsInLocal()).getMaxX();
+                assertTrue(end<=width,"Next surah must fit at "+width);
+                reader.lookupAll(".combo-box").stream().filter(n->n.getParent().getParent().isVisible())
+                        .forEach(n->assertTrue(n.localToScene(n.getBoundsInLocal()).getMinX()>=end,"Playback options must not cover Next surah at "+width));
+            }
+            reader.download(false,null);assertTrue(play.isDisabled());
+            reader.download(true,null);assertEquals(i18n.text("download"),play.getText());play.fire();assertEquals(1,requested.get());
+            reader.download(true,item(1,"downloading",40));assertTrue(play.isDisabled());
+            reader.download(true,item(1,"paused",40));assertEquals(i18n.text("resume"),play.getText());play.fire();assertEquals(2,requested.get());
+            reader.download(true,item(1,"ready",100));assertEquals(i18n.text("play"),play.getText());
+            assertTrue(play.isDisabled(),"Stored audio is still being verified");
+            player.load(Path.of("unused.mp3"),org.quranreader.model.Timings.EMPTY,0);reader.refresh();
+            assertFalse(play.isDisabled());assertEquals(i18n.text("play"),play.getText());player.close();
+        });
+    }
+    @Test void ayahBookmarkIsShownAndUntimedAyahExplainsItself() throws Exception {
+        var quran=new QuranText();
+        fx(()->{
+            var player=new SurahPlayer();var saved=new java.util.HashSet<Integer>();var notice=new AtomicReference<String>();
+            var reader=new ReaderPane(new I18n("en"),player,new NoActions(){
+                @Override public void bookmark(int s,int a){if(!saved.remove(a))saved.add(a);}
+                @Override public java.util.Set<Integer> bookmarks(int s){return java.util.Set.copyOf(saved);}
+                @Override public void notice(String key){notice.set(key);}
+            },32,true,1);
+            var root=new StackPane(reader);var scene=new Scene(root,1000,700);
+            scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+            reader.show(quran.surah(112),"Test",1);settleResponsiveLayout(root);
+            var cell=reader.lookupAll(".list-cell").stream().filter(n->n instanceof ListCell<?> c&&c.getItem() instanceof QuranText.Verse v&&v.ayah()==2)
+                    .findFirst().orElseThrow();
+            var actions=cell.lookupAll(".ayah-action").stream().map(n->(Button)n).toList();assertEquals(3,actions.size());
+            actions.get(2).fire();assertEquals(java.util.Set.of(2),saved);assertEquals(2,reader.selectedAyah());
+            assertEquals(1,reader.lookupAll(".marked").size());
+            actions.get(2).fire();assertTrue(saved.isEmpty());assertEquals(0,reader.lookupAll(".marked").size());
+            actions.get(0).fire();assertEquals("downloadToPlay",notice.get());player.close();
+        });
+    }
+    @Test void downloadProgressKeepsTheButtonBeingClicked() throws Exception {
+        var quran=new QuranText();
+        fx(()->{
+            var downloads=new java.util.HashMap<String,Download>();var paused=new AtomicInteger();
+            var pane=new DownloadsPane(new I18n("en"),quran,downloads,new DownloadsPane.Actions(){
+                public void download(int s){} public void pause(int s){paused.set(s);} public void remove(int s){} public void all(){} public void pauseAll(){}
+            });
+            var root=new StackPane(pane);new Scene(root,1000,700);
+            pane.recitation(new Recitation("test/r1","قارئ","Reader","murattal",java.util.List.of(1,2,3),false));
+            settleResponsiveLayout(root);
+            var list=(ListView<?>)pane.lookup("#downloads-list");
+            java.util.function.Supplier<Button> button=()->list.lookupAll(".list-cell").stream()
+                    .filter(n->n instanceof ListCell<?> c&&c.getItem() instanceof QuranText.Surah s&&s.number()==2)
+                    .findFirst().orElseThrow().lookupAll(".button").stream().map(n->(Button)n).findFirst().orElseThrow();
+            var before=button.get();
+            for(int bytes=10;bytes<60;bytes+=10){var d=item(2,"downloading",bytes);downloads.put(d.key(),d);pane.progress(d);root.layout();}
+            assertSame(before,button.get());before.fire();assertEquals(2,paused.get());
+            var done=item(2,"ready",100);downloads.put(done.key(),done);pane.refresh();
+            ((CheckBox)pane.lookup("#downloads-only")).fire();assertEquals(1,list.getItems().size());
+        });
+    }
+    @Test void savedAyahIsVisibleAfterOpeningALongSurah() throws Exception {
+        var quran=new QuranText();var stage=new AtomicReference<javafx.stage.Stage>();var reader=new AtomicReference<ReaderPane>();
+        var player=new SurahPlayer();
+        try {
+            fx(()->{
+                reader.set(new ReaderPane(new I18n("ar"),player,new NoActions(),32,true,1));
+                // As at startup: the text is chosen before the window has any size, then loaded again.
+                reader.get().show(quran.surah(2),"Test",255);
+                stage.set(new javafx.stage.Stage());stage.get().setScene(new Scene(new StackPane(reader.get()),900,600));stage.get().show();
+                reader.get().show(quran.surah(2),"Test",255);
+            });
+            Thread.sleep(1200);
+            fx(()->{
+                var list=reader.get().lookup("#verse-list");assertEquals(1,list.getOpacity(),"The text must be revealed");var view=list.localToScene(list.getBoundsInLocal());
+                assertTrue(list.lookupAll(".list-cell").stream().anyMatch(n->n.isVisible()&&n instanceof ListCell<?> c
+                        &&c.getItem() instanceof QuranText.Verse v&&v.ayah()==255&&n.localToScene(n.getBoundsInLocal()).intersects(view)));
+            });
+        } finally {fx(()->{if(stage.get()!=null)stage.get().close();player.close();});}
+    }
+    @Test void reciterListSearchesAndFiltersDownloads() throws Exception {
+        fx(()->{
+            var first=new Recitation("a/r1","أحمد","Ahmad","murattal",java.util.List.of(1),false);
+            var second=new Recitation("test/r1","محمود","Mahmoud","mujawwad",java.util.List.of(2),false);
+            var chosen=new AtomicReference<String>();
+            var picker=new ReciterPicker(new I18n("en"),Recitation::nameEn,(r,local)->chosen.set(r.code()+local),()->{});
+            new Scene(new StackPane(picker),500,500);
+            picker.update(java.util.List.of(first,second),java.util.List.of(item(2,"ready",100)),first);
+            var list=(ListView<?>)picker.lookup("#reciter-list");var search=(TextField)picker.lookup("#reciter-search");
+            search.setText("احمد");assertEquals(java.util.List.of(first),java.util.List.copyOf(list.getItems()));
+            search.setText("");((CheckBox)picker.lookup("#reciter-downloaded")).fire();
+            assertEquals(java.util.List.of(second),java.util.List.copyOf(list.getItems()));
+            search.fireEvent(new javafx.event.ActionEvent());assertEquals("test/r1true",chosen.get());
         });
     }
 }

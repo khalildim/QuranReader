@@ -1,7 +1,6 @@
 package org.quranreader.ui;
 
 import javafx.beans.binding.Bindings;
-import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import org.quranreader.net.FeedbackClient;
@@ -13,7 +12,6 @@ public final class SuggestionsPane extends VBox implements AutoCloseable {
     public SuggestionsPane(I18n i18n, FeedbackController controller) {
         super(14);
         this.controller = controller;
-        setPadding(new Insets(26));
         Label heading = new Label(i18n.text("suggestions"));
         heading.getStyleClass().add("section-title");
         Label description = new Label(i18n.text("suggestionsDirectHelp"));
@@ -22,7 +20,7 @@ public final class SuggestionsPane extends VBox implements AutoCloseable {
         message.setPromptText(i18n.text("suggestionPrompt"));
         message.setAccessibleText(i18n.text("suggestions"));
         message.setWrapText(true);
-        message.setPrefRowCount(10);
+        message.setPrefRowCount(5);
         message.setTextFormatter(new TextFormatter<String>(change ->
                 change.getControlNewText().length() <= FeedbackClient.MAX_LENGTH ? change : null));
         message.textProperty().bindBidirectional(controller.draftProperty());

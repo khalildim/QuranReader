@@ -15,6 +15,44 @@ class DesktopDuaPopupTest {
     private static JWindow window(){return java.util.Arrays.stream(Window.getWindows()).filter(w->w instanceof JWindow&&w.isShowing()&&"dua-reminder".equals(w.getName())).map(w->(JWindow)w).findFirst().orElseThrow();}
     private static JTextArea area(Container parent){for(var c:parent.getComponents()){if(c instanceof JTextArea a)return a;if(c instanceof Container child){var found=area(child);if(found!=null)return found;}}return null;}
     private static JTextArea sourceArea(Container parent){for(var c:parent.getComponents()){if(c instanceof JTextArea a&&"dua-reminder-source".equals(a.getName()))return a;if(c instanceof Container child){var found=sourceArea(child);if(found!=null)return found;}}return null;}
+    private static JScrollPane scroll(Container parent){for(var c:parent.getComponents()){if(c instanceof JScrollPane p)return p;if(c instanceof Container child){var found=scroll(child);if(found!=null)return found;}}return null;}
+    @Test void scrollbarStaysStableAndLongTextRemainsReachable() throws Exception {
+        var quran=new org.quranreader.data.QuranText();
+        String shortDua=quran.surah(3).verses().get(8).text(); // The reported reminder: Quran 3:9.
+        String longDua=(shortDua+" ").repeat(8);
+        var failure=new AtomicReference<Throwable>();var popup=new DesktopDuaPopup(failure::set,()->null);
+        try {
+            for(boolean arabic:new boolean[]{true,false})for(boolean dark:new boolean[]{true,false})for(boolean longText:new boolean[]{false,true}) {
+                String value=longText?longDua:shortDua;
+                popup.show(new DuaPopup.Content("Dua",value,longText?"Layout test":"Quran 3:9","Hover to pause",dark,arabic,20));
+                var finished=new CountDownLatch(1);
+                SwingUtilities.invokeAndWait(()->{
+                    var window=window();var pane=scroll(window);var bounds=window.getBounds();
+                    assertEquals(value,area(window).getText());
+                    assertEquals(longText,pane.getVerticalScrollBar().isVisible());
+                    var samples=new java.util.concurrent.atomic.AtomicInteger();
+                    var timer=new Timer(25,null);
+                    timer.addActionListener(event->{
+                        try {
+                            window.validate();
+                            assertEquals(bounds,window.getBounds(),"Reminder bounds must remain stable across layout cycles");
+                            assertEquals(longText,pane.getVerticalScrollBar().isVisible(),"Scrollbar must not blink");
+                            if(!longText)assertTrue(area(window).getPreferredSize().height<=pane.getViewport().getExtentSize().height,"Short dua must fit completely without scrolling");
+                            if(samples.incrementAndGet()==12){
+                                if(longText){
+                                    pane.getVerticalScrollBar().setValue(pane.getVerticalScrollBar().getMaximum());window.validate();
+                                    assertTrue(pane.getViewport().getViewPosition().y>0,"Long dua must still scroll");
+                                    assertTrue(pane.getViewport().getViewRect().getMaxY()>=pane.getViewport().getViewSize().height-1,"Last line must be reachable");
+                                }
+                                timer.stop();finished.countDown();
+                            }
+                        }catch(Throwable error){failure.set(error);timer.stop();finished.countDown();}
+                    });timer.start();
+                });
+                assertTrue(finished.await(5,TimeUnit.SECONDS));assertNull(failure.get());
+            }
+        } finally {popup.close();SwingUtilities.invokeAndWait(()->{});}
+    }
     @Test void longSourceAndDisputedLabelWrapInsideTheReminder() throws Exception {
         var failure=new AtomicReference<Throwable>();var popup=new DesktopDuaPopup(failure::set,()->null);
         String source="Disputed authenticity · Al-Tabarani, Al-Mujam al-Awsat 4692 · chain graded good by al-Haythami; weak by al-Albani.";

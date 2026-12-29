@@ -4,7 +4,8 @@
     -paper: #fcfcf8;
     -panel: #f0f4ee;
     -ink: #203d32;
-    -muted: #62766b;
+    -muted: #55685d;
+    -selected: #32765c;
     -line: #dce5dc;
     -highlight: #f5ebc7;
     -fx-base: #f3f6f1;
@@ -21,6 +22,7 @@
     -panel: #1c3027;
     -ink: #e3ebe2;
     -muted: #a4b8aa;
+    -selected: #2b6b50;
     -line: #31483b;
     -highlight: #494529;
     -fx-base: #243b2f;
@@ -33,15 +35,15 @@
 }
 .app-root, .reader-pane, .scroll-pane, .scroll-pane > .viewport { -fx-background-color: -paper; }
 .label { -fx-text-fill: -ink; }
-.header { -fx-padding: 22 26 15 26; -fx-background-color: -panel; -fx-border-color: transparent transparent -line transparent; }
-.brand { -fx-font-size: 27px; -fx-font-weight: bold; }
+.header { -fx-padding: 8 16; -fx-background-color: -panel; -fx-border-color: transparent transparent -line transparent; }
+.brand { -fx-font-size: 21px; -fx-font-weight: bold; }
 .muted { -fx-text-fill: -muted; -fx-font-size: 13px; }
 .section-title { -fx-font-size: 17px; -fx-font-weight: bold; }
-.surah-heading { -fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: -ink; }
-.sidebar { -fx-background-color: -panel; -fx-padding: 20 14; }
+.surah-heading { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.sidebar { -fx-background-color: -panel; -fx-padding: 14 12; }
 .sidebar .list-view { -fx-background-color: transparent; -fx-border-width: 0; }
 .sidebar .list-cell { -fx-background-color: -panel; -fx-padding: 10 14; -fx-font-size: 16px; }
-.sidebar .list-cell:filled:selected { -fx-background-color: -fx-accent; -fx-text-fill: white; -fx-background-radius: 8; }
+.sidebar .list-cell:filled:selected { -fx-background-color: -selected; -fx-text-fill: white; -fx-background-radius: 8; }
 .list-view { -fx-background-color: -paper; -fx-border-color: -line; -fx-border-radius: 5; -fx-background-insets: 0; }
 .list-cell { -fx-background-color: -paper; -fx-text-fill: -ink; -fx-padding: 10; }
 .list-cell:filled:selected { -fx-background-color: -panel; -fx-text-fill: -ink; }
@@ -69,3 +71,21 @@
 .check-box { -fx-text-fill: -ink; }
 .dua-toolbar .button, .dua-toolbar .menu-button { -fx-padding: 7 10; -fx-background-radius: 7; }
 .progress-bar > .bar { -fx-background-color: -fx-accent; }
+.icon-shape { -fx-fill: -ink; }
+.primary .icon-shape { -fx-fill: white; }
+.icon-button { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 8; -fx-background-radius: 7; }
+.icon-button:hover { -fx-background-color: -line; }
+.icon-button:focused { -fx-background-color: -fx-accent, -panel; -fx-background-insets: 0, 2; }
+.ayah-action { -fx-padding: 5; -fx-opacity: 0; }
+.list-cell:hover .ayah-action, .list-cell:filled:selected .ayah-action, .ayah-action.marked { -fx-opacity: 1; }
+.ayah-action.marked .icon-shape { -fx-fill: -fx-accent; }
+.verse-list .list-cell:filled:selected .ayah-number { -fx-background-color: -paper; }
+.page-bar { -fx-background-color: -paper; -fx-border-color: transparent transparent -line transparent; -fx-padding: 3 8; }
+.page-bar .toggle-button { -fx-background-color: transparent; -fx-font-size: 12px; -fx-padding: 4 2; -fx-graphic-text-gap: 1; -fx-text-fill: -ink; -fx-background-radius: 7; -fx-cursor: hand; }
+.page-bar .toggle-button:hover { -fx-background-color: -panel; }
+.page-bar .toggle-button:selected { -fx-background-color: -panel; -fx-font-weight: bold; }
+.page-bar .toggle-button:selected .icon-shape { -fx-fill: -fx-accent; }
+.page-bar .toggle-button:focused { -fx-border-color: -fx-accent; -fx-border-radius: 7; }
+.quran-passage { -fx-font-family: "Amiri Quran"; -fx-font-size: 22px; }
+.arabic-passage { -fx-font-size: 17px; }
+#dua-list .quran-passage { -fx-font-size: 18px; }

@@ -10,6 +10,11 @@ public final class I18n {
     }
     public boolean arabic(){return locale.getLanguage().equals("ar");}
     public Locale locale(){return locale;}
+    /** Search text without vowel marks, letter variants or case. */
+    public static String normalize(String value) {
+        return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}","").replace("ـ","")
+                .replace('أ','ا').replace('إ','ا').replace('آ','ا').toLowerCase(Locale.ROOT).trim();
+    }
     public String text(String key,Object... values) {
         String pattern=bundle.containsKey(key)?bundle.getString(key):key;
         return values.length==0?pattern:new MessageFormat(pattern,locale).format(values);

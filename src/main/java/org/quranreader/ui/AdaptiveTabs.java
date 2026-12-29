@@ -1,40 +1,49 @@
 package org.quranreader.ui;
 
-import javafx.geometry.Insets;
+import javafx.geometry.*;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.util.StringConverter;
 
-/** A page chooser keeps every page reachable when a full tab strip no longer fits. */
+/** An icon bar keeps every page one click away when a full tab strip no longer fits. */
 public final class AdaptiveTabs extends BorderPane {
     private final TabPane tabs;
     private Tab displayedTab;
     private Node displayedContent;
     private boolean compact;
 
+    /** A tab's user data names its icon. */
     public AdaptiveTabs(TabPane tabs,I18n i18n) {
         this.tabs=tabs;
         setMinSize(0,0);setCenter(tabs);tabs.setMinSize(0,0);
-        var pages=new ComboBox<Tab>(tabs.getTabs());pages.setId("page-choice");
-        pages.setMaxWidth(Double.MAX_VALUE);pages.setAccessibleText(i18n.text("page"));
-        pages.setConverter(new StringConverter<>() {
-            public String toString(Tab tab){return tab==null?"":tab.getText();}
-            public Tab fromString(String value){return null;}
-        });
-        pages.setValue(tabs.getSelectionModel().getSelectedItem());
-        pages.valueProperty().addListener((o,old,value)->{if(value!=null)tabs.getSelectionModel().select(value);});
+        var bar=new HBox();bar.setId("page-bar");bar.getStyleClass().add("page-bar");
+        bar.setAccessibleText(i18n.text("page"));
+        var group=new ToggleGroup();
+        for(Tab tab:tabs.getTabs()) {
+            var page=new ToggleButton(tab.getText(),Icons.of(String.valueOf(tab.getUserData())));
+            page.setUserData(tab);page.setToggleGroup(group);page.setContentDisplay(ContentDisplay.TOP);
+            page.setTooltip(new Tooltip(tab.getText()));page.setMinWidth(0);page.setPrefWidth(110);page.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(page,Priority.ALWAYS);
+            page.setOnAction(e->{tabs.getSelectionModel().select(tab);mark(group);});
+            bar.getChildren().add(page);
+        }
+        mark(group);
         tabs.getSelectionModel().selectedItemProperty().addListener((o,old,value)->{
-            pages.setValue(value);if(compact)displayPage();
+            mark(group);if(compact)displayPage();
         });
-        var bar=new HBox(10,new Label(i18n.text("page")),pages);bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        HBox.setHgrow(pages,Priority.ALWAYS);bar.setPadding(new Insets(6,12,6,12));setTop(bar);
+        setTop(bar);
         Runnable resize=()->{
             boolean nextCompact=getWidth()<1000;
             LayoutSupport.shown(bar,nextCompact);
             if(compact!=nextCompact){compact=nextCompact;displayPage();}
         };
         widthProperty().addListener((o,old,value)->resize.run());resize.run();
+    }
+
+    private void mark(ToggleGroup group) {
+        var selected=tabs.getSelectionModel().getSelectedItem();
+        // Clicking the current page must not leave the bar without a selection.
+        for(Toggle toggle:group.getToggles())if(toggle.getUserData()==selected)group.selectToggle(toggle);
     }
 
     private void displayPage() {
