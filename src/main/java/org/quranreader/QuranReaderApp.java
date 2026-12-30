@@ -138,7 +138,13 @@ public final class QuranReaderApp extends Application {
             stage.setOnCloseRequest(e -> {e.consume();closeWindow();});
             tray=new TrayController(this::openWindow,this::trayMenu,stage::getScene);
             tray.install(i18n.text("app"),ready -> {if(!ready&&!closing&&!stage.isShowing())openWindow();});
-            io.submit(() -> SingleInstance.listen(paths.signals(),() -> fx(this::openWindow)));
+            io.submit(() -> SingleInstance.listen(paths.signals(),() -> {
+                var show=new FutureTask<Void>(() -> {openWindow();return null;});
+                Platform.runLater(show);
+                try {show.get(3,TimeUnit.SECONDS);}
+                catch(InterruptedException e){show.cancel(false);Thread.currentThread().interrupt();throw new CompletionException(e);}
+                catch(ExecutionException|TimeoutException e){show.cancel(false);throw new CompletionException(e);}
+            }));
             if(!background)stage.show();
             surahs.scrollTo(Math.max(0,selectedSurah-3));
             prepareSelection(false);

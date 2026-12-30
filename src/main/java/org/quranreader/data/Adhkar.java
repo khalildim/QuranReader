@@ -36,7 +36,7 @@ public final class Adhkar {
             String gradeAr,String gradeEn,String sourceUrl,String noteAr,String noteEn) {}
     private record Catalog(int schema,String reviewedOn,List<Item> morning,List<Item> evening,List<Item> day) {}
     /** Progress entries are "session date/dhikr id", so a new day starts afresh without a reset step. */
-    private record Saved(int schema,Settings settings,Boolean withoutDaily,Set<String> shown,Set<String> read) {}
+    private record Saved(int schema,Settings settings,Boolean withoutDaily,Set<String> shown,Set<String> read,Map<String,Integer> counts) {}
     private static final Gson JSON=new Gson();
     private final Store store;
     private final Clock clock;
@@ -62,6 +62,9 @@ public final class Adhkar {
                 settings=saved.settings();daily=!Boolean.TRUE.equals(saved.withoutDaily());
                 if(saved.shown()!=null)shown=Set.copyOf(saved.shown());
                 if(saved.read()!=null)read=Set.copyOf(saved.read());
+                if(saved.counts()!=null)saved.counts().forEach((key,count)->{
+                    if(key!=null&&count!=null&&count>0)counts.put(key,count);
+                });
             }
         } catch(RuntimeException e){e.printStackTrace();} // Only times and today's progress: the defaults are safe.
     }
@@ -140,12 +143,13 @@ public final class Adhkar {
     public void recite(Dhikr dhikr) {
         if(isRead(dhikr))return;
         int count=count(dhikr)+1;
-        if(count>=dhikr.count())save(settings,shown,plus(read,dhikr));
-        counts.put(key(dhikr),count);
+        var next=new HashMap<>(counts);next.put(key(dhikr),count);
+        save(settings,shown,count>=dhikr.count()?plus(read,dhikr):read,next);
     }
     public void restart(Period period) {
         var keys=entries(period).stream().map(this::key).toList();
-        save(settings,without(shown,keys),without(read,keys));keys.forEach(counts::remove);
+        var next=new HashMap<>(counts);keys.forEach(next::remove);
+        save(settings,without(shown,keys),without(read,keys),next);
     }
     private Set<String> plus(Set<String> values,Dhikr dhikr) {
         // Older days are no longer needed; an evening session may still belong to yesterday.
@@ -156,7 +160,14 @@ public final class Adhkar {
         var result=new TreeSet<>(values);removed.forEach(result::remove);return result;
     }
     private void save(Settings settings,Set<String> shown,Set<String> read) {
-        store.setPreference(KEY,JSON.toJson(new Saved(1,settings,!daily,shown,read)));
+        save(settings,shown,read,counts);
+    }
+    private void save(Settings settings,Set<String> shown,Set<String> read,Map<String,Integer> progress) {
+        var next=new HashMap<>(progress);
+        String oldest=now().toLocalDate().minusDays(1).toString();
+        next.keySet().removeIf(key->key.compareTo(oldest)<0);
+        store.setPreference(KEY,JSON.toJson(new Saved(1,settings,!daily,shown,read,next)));
+        counts.clear();counts.putAll(next);
         this.settings=settings;this.shown=Set.copyOf(shown);this.read=Set.copyOf(read);
     }
 }

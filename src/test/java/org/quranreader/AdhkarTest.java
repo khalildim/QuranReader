@@ -12,6 +12,23 @@ import org.quranreader.ui.*;
 
 class AdhkarTest {
     @TempDir Path temp;
+    @Test void partialCountsSurviveReopeningAndResetWithTheirSession() throws Exception {
+        Path file=temp.resolve("partial.db");var time=new Time("2026-12-30T12:00");var quran=new QuranText();
+        try(var store=new Store(file)) {
+            var adhkar=new Adhkar(store,quran,time);var dhikr=adhkar.entries(Period.DAY).getFirst();
+            for(int i=0;i<60;i++)adhkar.recite(dhikr);
+            assertEquals(60,adhkar.count(dhikr));assertFalse(adhkar.isRead(dhikr));
+        }
+        try(var store=new Store(file)) {
+            var adhkar=new Adhkar(store,quran,time);var dhikr=adhkar.entries(Period.DAY).getFirst();
+            assertEquals(60,adhkar.count(dhikr));adhkar.recite(dhikr);
+            assertEquals(61,new Adhkar(store,quran,time).count(dhikr));
+            adhkar.restart(Period.DAY);assertEquals(0,new Adhkar(store,quran,time).count(dhikr));
+            adhkar.recite(dhikr);time.set("2026-12-31T04:59");
+            assertEquals(1,new Adhkar(store,quran,time).count(dhikr));
+            time.set("2026-12-31T05:00");assertEquals(0,new Adhkar(store,quran,time).count(dhikr));
+        }
+    }
     /** A clock that the test moves. */
     private static final class Time extends Clock {
         LocalDateTime now;

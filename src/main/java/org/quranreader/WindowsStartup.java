@@ -27,8 +27,9 @@ public final class WindowsStartup {
     /** Reads the current choice, and repairs an entry left behind by a moved or replaced copy. */
     public boolean enabled() throws IOException {
         if(!supported())return false;
-        var command=command(export());
+        var command=command(export(RUN));
         if(command.isEmpty())return false;
+        if(!approved(export(APPROVED)))return false;
         var target=executable(command.get());
         if(target.isEmpty()||!Files.isRegularFile(Path.of(target.get())))set(true);
         return true;
@@ -56,11 +57,15 @@ public final class WindowsStartup {
         return end<0?Optional.empty():Optional.of(command.substring(1,end));
     }
     private static String escape(String value){return value.replace("\\","\\\\").replace("\"","\\\"");}
-    private static String export() throws IOException {
+    static boolean approved(String exported) {
+        var match=Pattern.compile("(?im)^\""+NAME+"\"=hex:([0-9a-f]{2}),").matcher(exported);
+        return !match.find()||(Integer.parseInt(match.group(1),16)&1)==0;
+    }
+    private static String export(String key) throws IOException {
         Path file=Files.createTempFile("quranreader-startup",".reg");
         try {
             // A missing key simply means that nothing starts with Windows for this user.
-            return run("export",RUN,file.toString(),"/y")==0?Files.readString(file,StandardCharsets.UTF_16LE):"";
+            return run("export",key,file.toString(),"/y")==0?Files.readString(file,StandardCharsets.UTF_16LE):"";
         } finally {Files.deleteIfExists(file);}
     }
     private static int run(String... arguments) throws IOException {
