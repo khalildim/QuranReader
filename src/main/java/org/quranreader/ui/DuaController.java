@@ -4,9 +4,12 @@ import java.util.function.*;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.*;
 import javafx.util.Duration;
-import org.quranreader.data.DuaLibrary;
+import org.quranreader.data.*;
 
-/** One application-scoped schedule; tab/language changes cannot create extra timers. */
+/**
+ * Morning adhkar in the morning, evening adhkar in the evening, and daily dhikr in turn with the personal list otherwise.
+ * One application-scoped schedule; tab/language changes cannot create extra timers.
+ */
 public final class DuaController implements AutoCloseable {
     public interface Scheduler {void schedule(Duration delay,Runnable action);void cancel();}
     public static Scheduler timer() {
@@ -17,46 +20,87 @@ public final class DuaController implements AutoCloseable {
         };
     }
     private final DuaLibrary library;
+    private final Adhkar adhkar;
     private final DuaPopup popup;
     private final Scheduler timer;
     private final Supplier<I18n> language;
     private final BooleanSupplier dark;
     private final StringProperty status=new SimpleStringProperty("");
-    private boolean closed,started,paused;
-    public DuaController(DuaLibrary library,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark) {
-        this.library=library;this.popup=popup;this.timer=timer;this.language=language;this.dark=dark;
+    private boolean closed,started,paused,duaNext;
+    public DuaController(DuaLibrary library,Adhkar adhkar,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark) {
+        this.library=library;this.adhkar=adhkar;this.popup=popup;this.timer=timer;this.language=language;this.dark=dark;
     }
     public DuaLibrary library(){return library;}
+    public Adhkar adhkar(){return adhkar;}
     public ReadOnlyStringProperty statusProperty(){return status;}
     public void start(){if(!started&&!closed){started=true;reschedule();}}
     public void changed(){if(closed)return;paused=false;status.set("");popup.hide();reschedule();}
     private void reschedule() {
         timer.cancel();
-        if(started&&!closed&&!paused&&library.state().enabled()&&!library.state().entries().isEmpty())
-            timer.schedule(Duration.minutes(library.state().intervalMinutes()),this::tick);
+        if(!started||closed||paused||!library.state().enabled())return;
+        long interval=library.state().intervalMinutes()*60L;
+        var due=adhkar.delay(interval);
+        if(due.isEmpty()) {
+            var period=adhkar.untilNextPeriod();boolean none=library.state().entries().isEmpty();
+            if(none&&period.isEmpty()&&!adhkar.daily())return;
+            // Start each period on time; with nothing to show, look at the clock again regularly.
+            due=java.util.OptionalLong.of(Math.min(none?Math.min(1800,interval):interval,period.orElse(Long.MAX_VALUE)));
+        }
+        timer.schedule(Duration.seconds(due.getAsLong()),this::tick);
     }
     private void tick() {
         if(closed||paused||!library.state().enabled())return;
         try {
             // Do not replace a dua being read or advance past entries during a long hover.
             if(popup.isHovered()){timer.schedule(Duration.seconds(1),this::tick);return;}
-            library.next().ifPresent(this::show);reschedule();
+            showDue();reschedule();
         }
         catch(RuntimeException e){failed();}
     }
+    /** Turns reminders on or off, or changes how often they appear, keeping every other setting. */
+    public void remind(boolean enabled,int minutes) {
+        library.settings(enabled,minutes,library.state().displaySeconds());changed();
+    }
+    /** Shows the next dua now, as if its time had come. */
+    public void showNext() {
+        if(closed)return;
+        try {showDue();reschedule();} catch(RuntimeException e){failed();}
+    }
+    private void showDue() {
+        var dhikr=adhkar.next();
+        if(dhikr.isEmpty()) {
+            boolean dua=duaNext&&!library.state().entries().isEmpty();
+            if(!dua)dhikr=adhkar.nextDaily();
+            duaNext=!dua;
+        }
+        if(dhikr.isPresent())show(dhikr.get());else library.next().ifPresent(this::show);
+    }
+    /** Adhkar were read or restarted on their page, which changes what is still due. */
+    public void progressed(){if(!closed&&!paused)reschedule();}
     public void preview(DuaLibrary.Entry entry){if(!closed)show(entry);}
     private void show(DuaLibrary.Entry entry) {
         var i18n=language.get();
         popup.show(new DuaPopup.Content(i18n.text("duaReminder"),entry.text(),source(entry,i18n),i18n.text("duaDismiss"),
                 dark.getAsBoolean(),i18n.arabic(),library.state().displaySeconds()));
     }
+    private void show(Adhkar.Dhikr dhikr) {
+        var i18n=language.get();boolean arabic=i18n.arabic();
+        String title=i18n.text(AdhkarView.title(dhikr.period()))
+                +(dhikr.count()>1?" · "+i18n.text("adhkarRepeat",dhikr.count()):"");
+        // Long adhkar stay long enough to be read, about two words a second.
+        int seconds=Math.max(library.state().displaySeconds(),Math.min(120,dhikr.text().split("\\s+").length/2+5));
+        popup.show(new DuaPopup.Content(title,dhikr.text(),dhikr.grade(arabic)+" · "+dhikr.reference(arabic),i18n.text("duaDismiss"),
+                dark.getAsBoolean(),arabic,seconds));
+    }
     public String source(DuaLibrary.Entry entry,I18n i18n) {
         var hadith=library.sunnah().source(entry);
         if(hadith.isPresent()) {
             var source=hadith.get();
-            return source.grade(i18n.arabic())+" · "+source.reference(i18n.arabic());
+            String occasion=source.occasion(i18n.arabic());
+            return source.grade(i18n.arabic())+" · "+source.reference(i18n.arabic())+(occasion.isEmpty()?"":" · "+occasion);
         }
-        return library.isQuran(entry)?i18n.text("duaQuran",entry.surah(),entry.ayah()):
+        int last=library.lastAyah(entry);
+        return last>0?i18n.text("duaQuran",entry.surah(),last==entry.ayah()?last:entry.ayah()+"–"+last):
                 i18n.text("duaPersonal")+(entry.reference().isBlank()?"":" · "+entry.reference());
     }
     public void failed(){if(closed)return;paused=true;timer.cancel();popup.hide();status.set("duaError");}

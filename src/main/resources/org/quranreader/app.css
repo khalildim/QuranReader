@@ -89,3 +89,17 @@
 .quran-passage { -fx-font-family: "Amiri Quran"; -fx-font-size: 22px; }
 .arabic-passage { -fx-font-size: 17px; }
 #dua-list .quran-passage { -fx-font-size: 18px; }
+.context-menu { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 7, 6; -fx-padding: 5; }
+.menu-item { -fx-padding: 6 12; -fx-background-radius: 5; }
+.menu-item:focused { -fx-background-color: -selected; }
+.menu-item:focused .label { -fx-text-fill: white; }
+.menu-item:focused .arrow, .menu-item:focused:checked .check, .menu-item:focused:checked .radio { -fx-background-color: white; }
+.menu-item:focused:disabled { -fx-background-color: transparent; }
+.menu-item .left-container { -fx-padding: 0 8 0 0; }
+.adhkar-card { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 10, 9; -fx-padding: 14 16; }
+.adhkar-card.read { -fx-opacity: 0.6; }
+.adhkar-counter { -fx-min-width: 130; }
+.adhkar-counter:disabled { -fx-opacity: 1; }
+.adhkar-progress { -fx-font-weight: bold; }
+.dua-collections .toggle-button { -fx-padding: 8 16; -fx-background-radius: 7; }
+.dua-collections .toggle-button:selected { -fx-background-color: #276b50; -fx-text-fill: white; -fx-font-weight: bold; }

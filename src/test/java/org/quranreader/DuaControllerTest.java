@@ -27,9 +27,11 @@ class DuaControllerTest {
     @Test void disputedSourceAppearsInBothLanguagesAndEditsBecomePersonal() throws Exception {
         try(var store=new Store(temp.resolve("sources.db"))) {
             var library=new DuaLibrary(store,new QuranText());var entry=library.sunnah().sources().get(48).entry();
-            var popup=new Popup();var controller=new DuaController(library,popup,new Timer(),()->new I18n("en"),()->false);
+            var popup=new Popup();var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,new Timer(),()->new I18n("en"),()->false);
             assertTrue(controller.source(entry,new I18n("ar")).startsWith("مختلف في صحته"));
             controller.preview(entry);assertTrue(popup.shown.getFirst().source().startsWith("Disputed authenticity"));
+            assertTrue(controller.source(library.sunnah().sources().get(2).entry(),new I18n("en")).endsWith("In bowing and prostration"));
+            assertTrue(controller.source(library.state().entries().get(12),new I18n("en")).contains("20:25–26"));
             var edited=library.edit(entry.id(),"My edited dua","");
             assertEquals("Personal entry",controller.source(edited,new I18n("en")));controller.close();
         }
@@ -38,7 +40,7 @@ class DuaControllerTest {
         try(var store=new Store(temp.resolve("library.db"))) {
             var library=new DuaLibrary(store,new QuranText());library.settings(true,5,12);
             var timer=new Timer();var popup=new Popup();
-            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->true);
+            var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,timer,()->new I18n("en"),()->true);
             controller.start();controller.start();assertEquals(1,timer.scheduled);assertEquals(Duration.minutes(5),timer.delay);assertTrue(popup.shown.isEmpty());
             timer.fire();assertEquals(1,popup.shown.size());assertEquals(library.state().entries().getFirst().text(),popup.shown.getFirst().text());
             timer.fire();assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());
@@ -50,12 +52,16 @@ class DuaControllerTest {
     @Test void disabledAndEmptyListsDoNotScheduleAndPreviewDoesNotAdvanceTheSequence() throws Exception {
         try(var store=new Store(temp.resolve("library.db"))) {
             var library=new DuaLibrary(store,new QuranText());var timer=new Timer();var popup=new Popup();
-            var controller=new DuaController(library,popup,timer,()->new I18n("ar"),()->false);
+            var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,timer,()->new I18n("ar"),()->false);
             controller.start();assertNull(timer.task);
             controller.preview(library.state().entries().getFirst());assertEquals("",library.state().lastId());assertEquals(1,popup.shown.size());
             assertTrue(popup.shown.getFirst().arabic());
             library.settings(true,1,3);controller.changed();assertNotNull(timer.task);
-            for(var entry:List.copyOf(library.state().entries()))library.remove(entry.id());controller.changed();assertNull(timer.task);
+            for(var entry:List.copyOf(library.state().entries()))library.remove(entry.id());controller.changed();
+            assertNotNull(timer.task,"Timed adhkar do not need personal duas");
+            controller.adhkar().daily(true);controller.adhkar().settings(new Adhkar.Settings(false,300,660,930,1260));controller.changed();
+            assertNotNull(timer.task,"Daily dhikr do not need personal duas");controller.adhkar().daily(false);
+            controller.adhkar().settings(new Adhkar.Settings(false,300,660,930,1260));controller.changed();assertNull(timer.task);
             controller.close();
         }
     }
@@ -63,7 +69,7 @@ class DuaControllerTest {
         try(var store=new Store(temp.resolve("library.db"))) {
             var library=new DuaLibrary(store,new QuranText());library.settings(true,1,3);
             var timer=new Timer();var popup=new Popup();
-            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->false);
+            var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,timer,()->new I18n("en"),()->false);
             controller.start();var pending=timer.task;controller.failed();assertNull(timer.task);pending.run();assertTrue(popup.shown.isEmpty());
             assertEquals("duaError",controller.statusProperty().get());assertTrue(library.state().enabled());
             controller.changed();assertNotNull(timer.task);controller.close();
@@ -73,7 +79,7 @@ class DuaControllerTest {
         try(var store=new Store(temp.resolve("library.db"))) {
             var library=new DuaLibrary(store,new QuranText());library.settings(true,1,3);
             var timer=new Timer();var popup=new Popup();
-            var controller=new DuaController(library,popup,timer,()->new I18n("en"),()->false);
+            var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,timer,()->new I18n("en"),()->false);
             controller.start();timer.fire();String previous=library.state().lastId();popup.hovered=true;
             timer.fire();timer.fire();assertEquals(1,popup.shown.size());assertEquals(previous,library.state().lastId());assertEquals(Duration.seconds(1),timer.delay);
             popup.hovered=false;timer.fire();assertEquals(2,popup.shown.size());

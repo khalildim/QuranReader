@@ -15,7 +15,9 @@
         "https://sunnah.com/bukhari:7442"
       ],
       "noteAr": "مقتطف من دعاء قيام الليل؛ اللفظ من البخاري 7442.",
-      "noteEn": "Excerpt from the night prayer supplication; wording from al-Bukhari 7442."
+      "noteEn": "Excerpt from the night prayer supplication; wording from al-Bukhari 7442.",
+      "occasionAr": "في قيام الليل",
+      "occasionEn": "In the night prayer"
     },
     {
       "number": 2,
@@ -29,7 +31,9 @@
         "https://sunnah.com/muslim:477"
       ],
       "noteAr": "اللفظ الكامل للدعاء في مسلم 477 بدلاً من الصياغة المختصرة في المقال.",
-      "noteEn": "Uses the full supplication in Muslim 477 rather than the article's shortened wording."
+      "noteEn": "Uses the full supplication in Muslim 477 rather than the article's shortened wording.",
+      "occasionAr": "عند الرفع من الركوع",
+      "occasionEn": "On rising from bowing"
     },
     {
       "number": 3,
@@ -43,7 +47,9 @@
         "https://sunnah.com/bukhari:794"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في الركوع والسجود",
+      "occasionEn": "In bowing and prostration"
     },
     {
       "number": 4,
@@ -71,7 +77,9 @@
         "https://sunnah.com/muslim:2705a"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في الصلاة",
+      "occasionEn": "In prayer"
     },
     {
       "number": 6,
@@ -365,7 +373,9 @@
         "https://sunnah.com/abudawud:1522"
       ],
       "noteAr": "التوثيق هنا لأبي داود 1522، ولا يُنسب إلى صحيح البخاري.",
-      "noteEn": "Referenced to Abu Dawud 1522; not attributed here to Sahih al-Bukhari."
+      "noteEn": "Referenced to Abu Dawud 1522; not attributed here to Sahih al-Bukhari.",
+      "occasionAr": "بعد كل صلاة",
+      "occasionEn": "After every prayer"
     },
     {
       "number": 27,
@@ -379,7 +389,9 @@
         "https://sunnah.com/muslim:763a"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في قيام الليل",
+      "occasionEn": "In the night prayer"
     },
     {
       "number": 28,
@@ -450,7 +462,9 @@
         "https://sunnah.com/muslim:483"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في السجود",
+      "occasionEn": "In prostration"
     },
     {
       "number": 33,
@@ -464,7 +478,9 @@
         "https://sunnah.com/muslim:771"
       ],
       "noteAr": "مقتطف من آخر دعاء الصلاة في مسلم 771.",
-      "noteEn": "Excerpt from the closing prayer supplication in Muslim 771."
+      "noteEn": "Excerpt from the closing prayer supplication in Muslim 771.",
+      "occasionAr": "في الصلاة قبل السلام",
+      "occasionEn": "In prayer, before the closing salam"
     },
     {
       "number": 34,
@@ -492,7 +508,9 @@
         "https://sunnah.com/abudawud:1425"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في دعاء الوتر",
+      "occasionEn": "In the witr supplication"
     },
     {
       "number": 36,
@@ -590,7 +608,9 @@
         "https://sunnah.com/nasai:1305"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في الصلاة",
+      "occasionEn": "In prayer"
     },
     {
       "number": 43,
@@ -604,7 +624,9 @@
         "https://sunnah.com/ibnmajah:3850"
       ],
       "noteAr": "اللفظ من ابن ماجه 3850 دون زيادة «كريم»؛ الزيادة محل نقد في رواية الدعاء.",
-      "noteEn": "Uses Ibn Majah 3850 without 'karim'; that addition to this narration has been criticised."
+      "noteEn": "Uses Ibn Majah 3850 without 'karim'; that addition to this narration has been criticised.",
+      "occasionAr": "في ليلة القدر",
+      "occasionEn": "On Laylat al-Qadr"
     },
     {
       "number": 44,
@@ -618,7 +640,9 @@
         "https://sunnah.com/muslim:770"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في افتتاح قيام الليل",
+      "occasionEn": "Opening the night prayer"
     },
     {
       "number": 45,
@@ -660,7 +684,9 @@
         "https://sunnah.com/muslim:486"
       ],
       "noteAr": "",
-      "noteEn": ""
+      "noteEn": "",
+      "occasionAr": "في السجود",
+      "occasionEn": "In prostration"
     },
     {
       "number": 48,

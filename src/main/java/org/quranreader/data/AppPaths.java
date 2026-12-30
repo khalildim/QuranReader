@@ -16,5 +16,6 @@ public record AppPaths(Path root) {
     }
     public Path audio() { return root.resolve("audio"); }
     public Path database() { return root.resolve("library.db"); }
+    public Path signals() { return root.resolve("signals"); }
     public Path updates() { return root.resolve("updates"); }
 }

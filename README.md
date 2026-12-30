@@ -79,17 +79,41 @@ your pointer, even while the main app is minimized. It does not take keyboard
 focus. Click the dua to dismiss it, or let its timer expire. Hovering pauses the
 dismissal countdown; leaving resumes the remaining time. A scheduled next dua
 waits while you hover, without skipping entries. Long text scrolls.
-Keep Quran Reader running; closing the app stops reminders. This feature does
-not register the app to start with Windows.
+Reminders need the app to be running; see the notification area options below.
+
+### Morning and evening adhkar
+
+Reminders follow the time of day: 15 morning adhkar in the morning, 15 evening adhkar
+in the evening, and at all other times six daily dhikr taking turns with your own dua list. The default times are
+05:00–11:00 and 15:30–21:00. The app does not calculate prayer times, so set them for
+your city on the **Morning adhkar** and **Evening adhkar** pages.
+
+Each dhikr appears once per period. Reminders come closer together when needed so that
+all of them fit, then the rest-of-the-day reminders continue. Daily dhikr can be
+turned off on the **Daily dhikr** page. You can also read them on their page and
+count repetitions there; what you have read is skipped by reminders and resets with the
+next period. Sources and gradings are listed in [Dua sources](docs/DUAS.md).
+
+### Start with Windows and run hidden
+
+While the app runs, its icon is among the hidden icons near the clock. Click it to
+open the window, or right-click for a quick menu: play or pause, change surah, turn
+dua reminders on or off, choose how often they appear, show a dua now, or quit.
+
+**Settings → Windows** has two options, both off by default. **Start with Windows**
+opens the app hidden when you sign in. **Keep running** makes the window's close button
+hide it instead of quitting. Opening the app again shows the hidden window. Startup is
+stored for the current Windows user only; turn it off before deleting a portable copy.
+Choose **Quit** in the quick menu before upgrading the app manually.
 
 Use **Add your own dua / إضافة دعاء خاص بك** at the top of the reminders page,
 enter the text and an optional reference, then choose **Save dua / حفظ الدعاء**.
-You can edit, remove or reorder entries. New lists start with **30 Quran
-duas**, each using a complete, unmodified verse from the verified bundled Tanzil
-text. References: **3:8, 14:40, 14:41, 3:9, 3:53, 3:192–194, 10:86, 14:38,
+You can edit, remove or reorder entries. New lists start with **29 Quran
+duas**, each using complete, unmodified verses from the verified bundled Tanzil
+text; 20:25–26 is one dua over two verses. References: **3:8, 14:40, 14:41, 3:9, 3:53, 3:192–194, 10:86, 14:38,
 17:80, 18:10, 20:25–26, 21:89, 23:29, 23:97–98, 23:109, 23:118, 25:74,
 26:83–85, 28:24, 37:100, 40:8–9, 59:10 and 60:5**. Each reference is displayed.
-Existing nonempty lists receive the 27 newly included verses once when opening
+Existing nonempty lists receive newly included verses once when opening
 this version, preserving personal edits, order, timing and rotation position.
 Previously deleted starter verses stay removed; later restarts do not restore
 deleted entries. The saved catalog position tracks which additions were offered.
@@ -100,14 +124,18 @@ duplicates, including restoring verses you previously removed.
 Added or edited text is labelled
 personal and is not presented as an authenticated Quran/Hadith quotation.
 
-The app also includes **50 hadith duas** selected from the requested IslamOnline
-article, bringing a new library to **80 entries**. Each has an Arabic/English
+The app also includes **48 hadith duas** selected from the requested IslamOnline
+article, bringing a new library to **77 entries**. Items 18 and 34 of the article are
+in the morning and evening adhkar instead. Duas transmitted for a particular prayer or
+night say so. Each has an Arabic/English
 reference and attributed grading. **View hadith source** shows the source URLs
 and wording notes offline. Item **49** is clearly labelled **Disputed authenticity
 / مختلف في صحته** in the list and desktop reminder. Wording follows the checked
 narration where the article differs; see [Dua sources](docs/DUAS.md).
-Existing nonempty libraries receive these additions once. Use **Add the 50 hadith
-duas / إضافة الأدعية الحديثية الخمسين** to restore missing entries explicitly.
+Existing nonempty libraries receive these additions once. Use **Add hadith duas /
+إضافة الأدعية الحديثية** to restore missing entries explicitly. When an older list is
+first opened, the two halves of 20:25–26 are joined and unedited copies of items 18
+and 34 are removed; anything you edited is kept.
 
 Your list, modifications, order, timing and rotation position are stored in the
 existing `%LOCALAPPDATA%/QuranReader/library.db`, outside the installation folder.

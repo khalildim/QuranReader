@@ -95,7 +95,7 @@ class ReaderLayoutTest {
             fx(()->{
                 for(String language:new String[]{"ar","en"}) {
                     var popup=new DuaPopup(){public void show(Content c){}public void hide(){}public void close(){}};
-                    var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n(language),()->false);
+                    var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,DuaController.timer(),()->new I18n(language),()->false);
                     var pane=new DuasPane(new I18n(language),controller);
                     try {
                         var root=new StackPane(pane);root.setNodeOrientation(language.equals("ar")?NodeOrientation.RIGHT_TO_LEFT:NodeOrientation.LEFT_TO_RIGHT);
@@ -113,7 +113,7 @@ class ReaderLayoutTest {
                             library.remove(entry.id());
                         }
                         imports.getItems().forEach(MenuItem::fire);
-                        assertEquals(80,library.state().entries().size(),"Both imports must remain usable from the compact menu");
+                        assertEquals(77,library.state().entries().size(),"Both imports must remain usable from the compact menu");
                         root.resize(500,380);settleResponsiveLayout(root);
                         assertTrue(list.getHeight()>=299,"The form must scroll instead of squeezing the dua list");
                         assertTrue(pane.getContent().getLayoutBounds().getWidth()<=pane.getViewportBounds().getWidth()+1);
@@ -128,6 +128,31 @@ class ReaderLayoutTest {
             });
         }
     }
+    @Test void adhkarPagesLayOutQuicklyWithoutClippingTheirCards() throws Exception {
+        try(var store=new Store(temp.resolve("adhkar-layout.db"))) {
+            var library=new DuaLibrary(store,new QuranText());
+            fx(()->{
+                var popup=new DuaPopup(){public void show(Content c){}public void hide(){}public void close(){}};
+                var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,DuaController.timer(),()->new I18n("en"),()->false);
+                var pane=new DuasPane(new I18n("en"),controller);
+                try {
+                    var root=new StackPane(pane);var scene=new Scene(root,1000,600);
+                    scene.getStylesheets().add(getClass().getResource("/org/quranreader/app.css").toExternalForm());
+                    settleResponsiveLayout(root);
+                    for(var period:org.quranreader.data.Adhkar.Period.values())for(double width:new double[]{1000,500}) {
+                        long start=System.nanoTime();pane.open(period);root.resize(width,600);settleResponsiveLayout(root);
+                        assertTrue(System.nanoTime()-start<5_000_000_000L,"Nested cards must not be measured repeatedly");
+                        assertEquals(controller.adhkar().entries(period).size(),pane.lookupAll(".adhkar-card").size());
+                        for(var node:pane.lookupAll(".adhkar-card"))
+                            for(var label:node.lookupAll(".quran-passage, .arabic-passage")) {
+                                var text=(Label)label;
+                                assertTrue(text.getHeight()>=text.prefHeight(text.getWidth())-1,"Adhkar text must not be cut off");
+                            }
+                    }
+                } finally {pane.close();controller.close();}
+            });
+        }
+    }
     @Test void personalDuaCanBeAddedThroughTheDialogAndSurvivesReopening() throws Exception {
         for(String language:new String[]{"ar","en"}) {
             Path file=temp.resolve("personal-"+language+".db");
@@ -135,7 +160,7 @@ class ReaderLayoutTest {
                 var library=new DuaLibrary(store,new QuranText());
                 fx(()->{
                     var popup=new DuaPopup(){public void show(Content c){}public void hide(){}public void close(){}};
-                    var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n(language),()->false);
+                    var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,DuaController.timer(),()->new I18n(language),()->false);
                     var pane=new DuasPane(new I18n(language),controller);var stage=new javafx.stage.Stage();
                     stage.setScene(new Scene(pane,800,650));stage.show();pane.applyCss();pane.layout();
                     var failure=new AtomicReference<Throwable>();
@@ -160,7 +185,7 @@ class ReaderLayoutTest {
                         });
                         add.fire();
                         if(failure.get()!=null)throw new AssertionError("Personal dua dialog failed",failure.get());
-                        assertEquals(81,library.state().entries().size());
+                        assertEquals(78,library.state().entries().size());
                         assertEquals(library.state().entries().getLast(),list.getSelectionModel().getSelectedItem());
                     } finally {stage.close();pane.close();controller.close();}
                 });
@@ -176,7 +201,7 @@ class ReaderLayoutTest {
             var library=new DuaLibrary(store,new QuranText());var shown=new AtomicReference<DuaPopup.Content>();
             fx(()->{
                 var popup=new DuaPopup(){public void show(Content c){shown.set(c);}public void hide(){}public void close(){}};
-                var controller=new DuaController(library,popup,DuaController.timer(),()->new I18n("ar"),()->false);
+                var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,DuaController.timer(),()->new I18n("ar"),()->false);
                 var pane=new DuasPane(new I18n("en"),controller);var root=new StackPane(pane);new Scene(root,800,850);root.applyCss();root.layout();
                 ((CheckBox)pane.lookup("#dua-enabled")).setSelected(true);
                 ((Spinner<?>)pane.lookup("#dua-interval")).getEditor().setText("17");

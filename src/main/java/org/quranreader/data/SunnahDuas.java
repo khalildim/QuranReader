@@ -8,11 +8,13 @@ import java.util.*;
 /** Offline hadith excerpts with independently checked references and attributed gradings. */
 public final class SunnahDuas {
     public record Source(int number,String text,String referenceAr,String referenceEn,
-            String gradeAr,String gradeEn,boolean disputed,List<String> sourceUrls,String noteAr,String noteEn) {
+            String gradeAr,String gradeEn,boolean disputed,List<String> sourceUrls,String noteAr,String noteEn,String occasionAr,String occasionEn) {
         public String id(){return "hadith-islamonline-"+number;}
         public DuaLibrary.Entry entry(){return new DuaLibrary.Entry(id(),text,referenceAr,0,0);}
         public String reference(boolean arabic){return arabic?referenceAr:referenceEn;}
         public String grade(boolean arabic){return arabic?gradeAr:gradeEn;}
+        /** The prayer or moment for which it was transmitted, or empty. */
+        public String occasion(boolean arabic){String value=arabic?occasionAr:occasionEn;return value==null?"":value;}
         public String note(boolean arabic){return arabic?noteAr:noteEn;}
     }
     private record Catalog(int schema,String reviewedOn,String selectionUrl,List<Source> entries) {}
@@ -34,7 +36,7 @@ public final class SunnahDuas {
                         ||source.sourceUrls().stream().anyMatch(url->url==null||!url.startsWith("https://"))
                         ||source.disputed()!=(source.number()==49))throw new IOException("Invalid dua source");
                 var safe=new Source(source.number(),source.text(),source.referenceAr(),source.referenceEn(),
-                        source.gradeAr(),source.gradeEn(),source.disputed(),List.copyOf(source.sourceUrls()),source.noteAr(),source.noteEn());
+                        source.gradeAr(),source.gradeEn(),source.disputed(),List.copyOf(source.sourceUrls()),source.noteAr(),source.noteEn(),source.occasionAr(),source.occasionEn());
                 entries.add(safe);index.put(safe.id(),safe);
             }
             catalog=new Catalog(loaded.schema(),loaded.reviewedOn(),loaded.selectionUrl(),List.copyOf(entries));byId=Map.copyOf(index);

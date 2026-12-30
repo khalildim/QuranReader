@@ -4,21 +4,25 @@ import javafx.beans.value.ChangeListener;
 import javafx.geometry.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import org.quranreader.data.DuaLibrary;
+import org.quranreader.data.*;
 
 public final class DuasPane extends ScrollPane implements AutoCloseable {
     private final I18n i18n;
     private final DuaController controller;
     private final ListView<DuaLibrary.Entry> list=new ListView<>();
+    private final CheckBox enabled;
+    private final Spinner<Integer> interval;
     private final Label status=new Label(),savedSettings=new Label();
     private final ChangeListener<String> statusListener;
+    private final VBox body=new VBox(8),daily;
+    private final ToggleGroup collections=new ToggleGroup();
     public DuasPane(I18n i18n,DuaController controller) {
         this.i18n=i18n;this.controller=controller;
         setFitToWidth(true);setHbarPolicy(ScrollBarPolicy.NEVER);setMinSize(0,0);setId("duas-pane");
         var title=label("duas");title.getStyleClass().add("surah-heading");
         var description=label("duaDescription");description.getStyleClass().add("muted");
-        var enabled=new CheckBox(i18n.text("duaEnable"));enabled.setWrapText(true);enabled.setId("dua-enabled");enabled.setSelected(controller.library().state().enabled());
-        var interval=new Spinner<Integer>(1,1440,controller.library().state().intervalMinutes());interval.setEditable(true);interval.setId("dua-interval");
+        enabled=new CheckBox(i18n.text("duaEnable"));enabled.setWrapText(true);enabled.setId("dua-enabled");enabled.setSelected(controller.library().state().enabled());
+        interval=new Spinner<Integer>(1,1440,controller.library().state().intervalMinutes());interval.setEditable(true);interval.setId("dua-interval");
         interval.setAccessibleText(i18n.text("duaInterval"));interval.setPrefWidth(95);
         var duration=new Spinner<Integer>(3,120,controller.library().state().displaySeconds());duration.setEditable(true);duration.setId("dua-duration");
         duration.setAccessibleText(i18n.text("duaDuration"));duration.setPrefWidth(95);
@@ -95,9 +99,31 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
         var help=new TitledPane(i18n.text("duaHelp"),new VBox(8,description,label("duaSequence"),note));
         help.setId("dua-help");help.setExpanded(false);help.setAnimated(false);
         var heading=new FlowPane(18,6,title,enabled);heading.setAlignment(Pos.CENTER_LEFT);
-        var box=new VBox(8,heading,settings,savedSettings,status,tools,list,help);
+        daily=new VBox(8,tools,list,help);
+        var choices=new FlowPane(6,6);
+        for(var period:Adhkar.Period.values())choices.getChildren().add(collection(AdhkarView.title(period),period));
+        choices.getChildren().add(collection("adhkarDuas",null));
+        choices.getStyleClass().add("dua-collections");
+        // One collection is always shown, so choosing the current one again must not clear it.
+        collections.selectedToggleProperty().addListener((o,old,value)->{if(value==null)collections.selectToggle(old);else showCollection();});
+        var box=new VBox(8,heading,settings,savedSettings,status,choices,body);
         box.setPadding(new Insets(16));box.setMaxWidth(1100);LayoutSupport.prepareForm(box);setContent(box);
         refresh(null);refreshSettings();buttons.run();
+        open(controller.adhkar().current().orElse(null));
+    }
+    /** Shows the adhkar of a period, or the personal duas for null. */
+    public void open(Adhkar.Period period) {
+        collections.getToggles().stream().filter(t->t.getUserData()==period).findFirst().ifPresent(collections::selectToggle);
+    }
+    private ToggleButton collection(String key,Adhkar.Period period) {
+        var button=new ToggleButton(i18n.text(key));button.setUserData(period);button.setToggleGroup(collections);
+        button.setId("dua-collection-"+(period==null?"duas":period.name().toLowerCase(java.util.Locale.ROOT)));return button;
+    }
+    private void showCollection() {
+        var period=(Adhkar.Period)collections.getSelectedToggle().getUserData();
+        body.getChildren().setAll(period==null?daily:new AdhkarView(i18n,controller,period,this::viewSource));
+        if(period==null)LayoutSupport.prepareForm(daily);
+        body.setMinHeight(0);
     }
     private Label label(String key){var label=new Label(i18n.text(key));label.setWrapText(true);return label;}
     private Button button(String key,Runnable action){var button=new Button(i18n.text(key));button.setOnAction(e->action.run());return button;}
@@ -107,6 +133,11 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
     }
     private void compactButton(Button button,String text,String fullLabel){
         button.setText(text);button.setTooltip(new Tooltip(i18n.text(fullLabel)));button.setAccessibleText(i18n.text(fullLabel));
+    }
+    /** Reflects reminder settings changed outside this page, such as from the tray menu. */
+    public void settingsChanged() {
+        enabled.setSelected(controller.library().state().enabled());
+        interval.getValueFactory().setValue(controller.library().state().intervalMinutes());refreshSettings();
     }
     private void refreshSettings(){var state=controller.library().state();savedSettings.setText(state.enabled()?i18n.text("duaActive",state.intervalMinutes(),state.displaySeconds()):i18n.text("duaOff"));}
     private void refresh(String id) {
@@ -119,16 +150,23 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
     private void mutate(Runnable action,String id){try{action.run();controller.changed();refresh(id);}catch(RuntimeException e){error("duaSaveError");}}
     private void viewSource() {
         var entry=list.getSelectionModel().getSelectedItem();if(entry==null)return;
-        controller.library().sunnah().source(entry).ifPresent(source->{
-            var dialog=new Dialog<Void>();dialog.setTitle(i18n.text("duaSource"));decorate(dialog);dialog.setResizable(true);
-            var details=new TextArea(source.reference(i18n.arabic())+"\n"+source.grade(i18n.arabic())
+        controller.library().sunnah().source(entry).ifPresent(source->
+            sourceDialog(source.reference(i18n.arabic())+"\n"+source.grade(i18n.arabic())
                     +"\n\n"+source.text()+"\n\n"+source.note(i18n.arabic())+"\n\n"+String.join("\n",source.sourceUrls())
-                    +"\n\n"+i18n.text("duaSelectionSource",source.number())+"\n"+controller.library().sunnah().selectionUrl());
-            details.setId("dua-source-details");details.setEditable(false);details.setWrapText(true);details.setPrefRowCount(16);
-            dialog.getDialogPane().setContent(details);dialog.getDialogPane().setPrefWidth(650);
-            dialog.getDialogPane().getButtonTypes().setAll(new ButtonType(i18n.text("duaClose"),ButtonBar.ButtonData.CANCEL_CLOSE));
-            dialog.showAndWait();
-        });
+                    +"\n\n"+i18n.text("duaSelectionSource",source.number())+"\n"+controller.library().sunnah().selectionUrl()));
+    }
+    private void viewSource(Adhkar.Dhikr dhikr) {
+        boolean arabic=i18n.arabic();
+        sourceDialog(dhikr.reference(arabic)+"\n"+dhikr.grade(arabic)+"\n\n"+dhikr.text()+"\n\n"
+                +(dhikr.note(arabic).isBlank()?"":dhikr.note(arabic)+"\n\n")+dhikr.sourceUrl());
+    }
+    private void sourceDialog(String text) {
+        var dialog=new Dialog<Void>();dialog.setTitle(i18n.text("duaSource"));decorate(dialog);dialog.setResizable(true);
+        var details=new TextArea(text);
+        details.setId("dua-source-details");details.setEditable(false);details.setWrapText(true);details.setPrefRowCount(16);
+        dialog.getDialogPane().setContent(details);dialog.getDialogPane().setPrefWidth(650);
+        dialog.getDialogPane().getButtonTypes().setAll(new ButtonType(i18n.text("duaClose"),ButtonBar.ButtonData.CANCEL_CLOSE));
+        dialog.showAndWait();
     }
     private void edit(DuaLibrary.Entry entry) {
         Dialog<Void> dialog=new Dialog<>();dialog.setTitle(i18n.text(entry==null?"duaAdd":"duaEdit"));decorate(dialog);dialog.setResizable(true);

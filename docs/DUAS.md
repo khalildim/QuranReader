@@ -24,9 +24,9 @@ An unchanged bundled entry is recognized by its stable ID, text, reference and
 source coordinates. Editing it makes it a personal entry; the app no longer
 attaches the bundled hadith grading to that edited text.
 
-New libraries contain 80 entries. Existing nonempty libraries receive the 50
-hadith selections once, up to the 200-entry limit. Their edits, order, timing and
-rotation cursor are retained. Empty libraries stay empty. **Add the 50 hadith
+New libraries contain 77 entries. Existing nonempty libraries receive the 48
+offered hadith selections once, up to the 200-entry limit. Their edits, order, timing and
+rotation cursor are retained. Empty libraries stay empty. **Add hadith
 duas** explicitly restores missing entries without replacing edits or duplicating
 identical text. Deleting an entry after migration does not restore it on restart.
 
@@ -111,6 +111,88 @@ or edition; disagreements are not presented as consensus.
 - **48:** Supplication only from Tirmidhi 3505; the surrounding claim in the article is not part of the reminder text.
 - **49:** Disputed authenticity: al-Haythami called the chain good (Majma al-Zawaid 10/185); al-Albani graded a narration of this supplication weak (al-Silsilah al-Daifah 4168). It is not presented as an undisputed authentic hadith.
 - **50:** Wording follows Tirmidhi 3551, including shakkaran, dhakkaran, rahhaban and the singular dawati.
+
+## Morning and evening adhkar
+
+Added **30 December 2026** in `src/main/resources/data/adhkar.json`, separate from the
+personal dua list. Hadith wording was extracted from the Arabic editions of the open
+[hadith-api](https://github.com/fawazahmed0/hadith-api) dataset, which also supplied the
+gradings outside the two Sahih collections. The sunnah.com links are for readers; those
+pages could not be opened automatically and were not compared. Quran passages come from
+the bundled Tanzil text. This is a source check, not scholarly certification.
+
+Narrations graded weak by several scholars are left out, such as Abu Dawud 5069, 5072,
+5073 and 5081. Where one scholar disagrees with the grading shown, the note says so.
+The morning form of Muslim 2723b follows the narration's statement that the same is said
+in the morning; the full text it transmits is the evening form.
+
+Times: the two sources below start the morning adhkar at dawn. They commonly start the evening
+at Asr, and differ on when each ends. See [IslamQA 22765](https://islamqa.info/ar/answers/22765)
+and [Ibn Baz](https://binbaz.org.sa/fatwas/12824/x). The user sets the times.
+
+### Morning
+
+| Item | Reference | Grading shown | Repeat | Link |
+| --- | --- | --- | --- | --- |
+| 1 | Quran 2:255; Al-Hakim 1/562 | Sahih (Al-Albani) | 1 | [Source](https://surahquran.com/Azkar-Dua-27.html) |
+| 2 | Quran 112:1-4; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 3 | Quran 113:1-5; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 4 | Quran 114:1-6; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 5 | Sahih Muslim 2723b | Sahih | 1 | [Source](https://sunnah.com/muslim:2723b) |
+| 6 | Sunan Abi Dawud 5068 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5068) |
+| 7 | Sahih al-Bukhari 6306 | Sahih | 1 | [Source](https://sunnah.com/bukhari:6306) |
+| 8 | Sunan Ibn Majah 3871 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/ibnmajah:3871) |
+| 9 | Sunan Abi Dawud 5067 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5067) |
+| 10 | Jami at-Tirmidhi 3388 | Hasan sahih (At-Tirmidhi) | 3 | [Source](https://sunnah.com/tirmidhi:3388) |
+| 11 | Sunan Abi Dawud 5077 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5077) |
+| 12 | Sunan Abi Dawud 5090 | Hasan chain (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5090) |
+| 13 | Sahih Muslim 2726a | Sahih | 3 | [Source](https://sunnah.com/muslim:2726a) |
+| 14 | Sunan Ibn Majah 925 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/ibnmajah:925) |
+| 15 | Sahih Muslim 2692 | Sahih | 100 | [Source](https://sunnah.com/muslim:2692) |
+
+### Evening
+
+| Item | Reference | Grading shown | Repeat | Link |
+| --- | --- | --- | --- | --- |
+| 1 | Quran 2:255; Al-Hakim 1/562 | Sahih (Al-Albani) | 1 | [Source](https://surahquran.com/Azkar-Dua-27.html) |
+| 2 | Quran 112:1-4; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 3 | Quran 113:1-5; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 4 | Quran 114:1-6; Sunan Abi Dawud 5082 | Hasan (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5082) |
+| 5 | Sahih Muslim 2723b | Sahih | 1 | [Source](https://sunnah.com/muslim:2723b) |
+| 6 | Sunan Abi Dawud 5068 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5068) |
+| 7 | Sahih al-Bukhari 6306 | Sahih | 1 | [Source](https://sunnah.com/bukhari:6306) |
+| 8 | Sunan Ibn Majah 3871 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/ibnmajah:3871) |
+| 9 | Sunan Abi Dawud 5067 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5067) |
+| 10 | Jami at-Tirmidhi 3388 | Hasan sahih (At-Tirmidhi) | 3 | [Source](https://sunnah.com/tirmidhi:3388) |
+| 11 | Sunan Abi Dawud 5077 | Sahih (Al-Albani) | 1 | [Source](https://sunnah.com/abudawud:5077) |
+| 12 | Sunan Abi Dawud 5090 | Hasan chain (Al-Albani) | 3 | [Source](https://sunnah.com/abudawud:5090) |
+| 13 | Sahih Muslim 2709a | Sahih | 1 | [Source](https://sunnah.com/muslim:2709a) |
+| 14 | Sahih Muslim 2692 | Sahih | 100 | [Source](https://sunnah.com/muslim:2692) |
+| 15 | Quran 2:285-286; Sahih al-Bukhari 5009 | Sahih | 1 | [Source](https://sunnah.com/bukhari:5009) |
+
+### Daily dhikr
+
+Shown outside the morning and evening times, each once a day in turn with the personal
+list. A repeat of 1 means that the narration gives no number.
+
+| Item | Reference | Grading shown | Repeat | Link |
+| --- | --- | --- | --- | --- |
+| 1 | Sahih al-Bukhari 6405 | Sahih | 100 | [Source](https://sunnah.com/bukhari:6405) |
+| 2 | Sahih al-Bukhari 6403 | Sahih | 100 | [Source](https://sunnah.com/bukhari:6403) |
+| 3 | Sahih al-Bukhari 6307, Sahih Muslim 2702a | Sahih | 100 | [Source](https://sunnah.com/muslim:2702a) |
+| 4 | Sahih Muslim 2695 | Sahih | 1 | [Source](https://sunnah.com/muslim:2695) |
+| 5 | Sahih al-Bukhari 6406 | Sahih | 1 | [Source](https://sunnah.com/bukhari:6406) |
+| 6 | Sahih al-Bukhari 6384 | Sahih | 1 | [Source](https://sunnah.com/bukhari:6384) |
+
+## Rest-of-the-day review, 30 December 2026
+
+The hadith duas were compared with the same dataset, ignoring vowel marks. 46 match,
+apart from the spelling of "السماوات". Items 30, 41, 45 and 49 are from books the dataset
+does not contain and were not compared. Items 18 and 34 stay in the source catalog but
+are no longer offered in the personal list, because the morning and evening adhkar
+contain them. `occasionAr` and `occasionEn` name the prayer or night given in the cited
+narration. Saved lists carry a `revision`; revision 1 applied these changes once and
+kept edited entries.
 
 ## Before publishing
 

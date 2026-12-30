@@ -11,6 +11,7 @@ import java.util.concurrent.*;
 import java.util.function.*;
 import javafx.animation.*;
 import javafx.application.*;
+import javafx.beans.property.*;
 import javafx.collections.*;
 import javafx.collections.transformation.FilteredList;
 import javafx.geometry.*;
@@ -51,6 +52,10 @@ public final class QuranReaderApp extends Application {
     private TextField surahSearch;
     private Slider fontSlider;
     private Rectangle2D windowBounds;
+    private TrayController tray;
+    private final WindowsStartup startup=new WindowsStartup();
+    private final BooleanProperty startWithWindows=new SimpleBooleanProperty(),keepRunning=new SimpleBooleanProperty();
+    private boolean startupLoading;
     private SuggestionsPane suggestions;
     private FeedbackController feedback;
     private UpdateController updates;
@@ -76,10 +81,12 @@ public final class QuranReaderApp extends Application {
 
     @Override public void start(Stage stage) {
         this.stage=stage;
+        boolean background=getParameters()!=null&&getParameters().getRaw().contains(WindowsStartup.BACKGROUND);
         try {
             paths=AppPaths.user();
             lockChannel=FileChannel.open(paths.root().resolve("app.lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
             appLock=lockChannel.tryLock();
+            if(appLock==null&&(background||SingleInstance.requestShow(paths.signals(),4000))){Platform.exit();return;}
             if(appLock==null)throw new IOException("Quran Reader is already open for this data folder. / التطبيق مفتوح بالفعل.");
             store=new Store(paths.database());quran=new QuranText();
             // A damaged tafsir must never be shown, but must not prevent Quran/audio use.
@@ -94,7 +101,7 @@ public final class QuranReaderApp extends Application {
             try {
                 var duaLibrary=new DuaLibrary(store,quran);
                 var popup=new DesktopDuaPopup(failure->fx(()->{if(duas!=null)duas.failed();}));
-                duas=new DuaController(duaLibrary,popup,DuaController.timer(),()->i18n,this::isDark);
+                duas=new DuaController(duaLibrary,new Adhkar(store,quran),popup,DuaController.timer(),()->i18n,this::isDark);
             } catch(RuntimeException failure){failure.printStackTrace();}
             player.speed(numberPreference("speed",1,.5,2));
             downloads.putAll(store.downloads().stream().collect(java.util.stream.Collectors.toMap(Download::key,Function.identity())));
@@ -120,9 +127,20 @@ public final class QuranReaderApp extends Application {
                     }
                 }
             });
+            keepRunning.set(Boolean.parseBoolean(store.getPreference("keepRunning","false")));
+            keepRunning.addListener((o,old,value) -> store.setPreference("keepRunning",value.toString()));
+            loadStartup();
             buildScene();
             var icon=getClass().getResource("/images/quran.png");if(icon!=null)stage.getIcons().add(new Image(icon.toExternalForm()));
-            stage.setMinWidth(900);stage.setMinHeight(600);restoreWindow();stage.show();surahs.scrollTo(Math.max(0,selectedSurah-3));
+            stage.setMinWidth(900);stage.setMinHeight(600);restoreWindow();
+            // The window can close while the application, its reminders and playback continue.
+            Platform.setImplicitExit(false);
+            stage.setOnCloseRequest(e -> {e.consume();closeWindow();});
+            tray=new TrayController(this::openWindow,this::trayMenu,stage::getScene);
+            tray.install(i18n.text("app"),ready -> {if(!ready&&!closing&&!stage.isShowing())openWindow();});
+            io.submit(() -> SingleInstance.listen(paths.signals(),() -> fx(this::openWindow)));
+            if(!background)stage.show();
+            surahs.scrollTo(Math.max(0,selectedSurah-3));
             prepareSelection(false);
             refreshCatalogue();
             updates.start();
@@ -228,7 +246,7 @@ public final class QuranReaderApp extends Application {
         Scene scene=stage.getScene();
         if(scene==null){scene=new Scene(root,1260,900);stage.setScene(scene);scene.addEventFilter(KeyEvent.KEY_PRESSED,this::shortcut);}else scene.setRoot(root);
         scene.getStylesheets().setAll(Objects.requireNonNull(getClass().getResource("/org/quranreader/app.css")).toExternalForm());
-        stage.setTitle(i18n.text("app"));applyTheme();syncing=false;
+        stage.setTitle(i18n.text("app"));if(tray!=null)tray.tooltip(i18n.text("app"));applyTheme();syncing=false;
         showReader();refreshHistory();refreshReciters();tabs.getSelectionModel().select(selectedTab);
         // The page joins the window only once the tabs are laid out.
         if(selectedTab==0)Platform.runLater(reader::focusText);
@@ -335,6 +353,10 @@ public final class QuranReaderApp extends Application {
         quality.setValue(store.getPreference("quality","compact"));quality.setOnAction(e -> store.setPreference("quality",quality.getValue()));
         CheckBox next=new CheckBox(i18n.text("autoNext"));next.setSelected(Boolean.parseBoolean(store.getPreference("autoNext","false")));
         next.setOnAction(e -> store.setPreference("autoNext",Boolean.toString(next.isSelected())));
+        CheckBox startupChoice=new CheckBox(i18n.text("startWithWindows"));startupChoice.setId("start-with-windows");
+        startupChoice.selectedProperty().bindBidirectional(startWithWindows);startupChoice.setDisable(!startup.supported());
+        CheckBox runningChoice=new CheckBox(i18n.text("keepRunning"));runningChoice.setId("keep-running");
+        runningChoice.selectedProperty().bindBidirectional(keepRunning);
         Slider font=new Slider(22,48,numberPreference("fontSize",32,22,48));font.setShowTickLabels(true);font.setMajorTickUnit(6);font.setBlockIncrement(2);
         fontSlider=font;font.setId("font-size");
         Runnable saveFont=() -> store.setPreference("fontSize",Double.toString(font.getValue()));
@@ -363,7 +385,7 @@ public final class QuranReaderApp extends Application {
                 catch(IOException failure) { throw new UncheckedIOException(failure); }
             });
         });
-        VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
+        VBox box=new VBox(14,updatesPane,new Separator(),label("quality"),quality,wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),new Separator(),label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
                 label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
         box.setPadding(new Insets(18));box.setMaxWidth(850);
         ScrollPane scroll=LayoutSupport.scrollForm(box);scroll.setId("settings-pane");return scroll;
@@ -414,6 +436,75 @@ public final class QuranReaderApp extends Application {
     private void zoomText(int direction){
         fontSlider.setValue(Math.clamp(Math.rint(fontSlider.getValue())+direction*2,fontSlider.getMin(),fontSlider.getMax()));
     }
+
+    private void openWindow(){
+        if(!stage.isShowing())stage.show();
+        stage.setIconified(false);
+        // Windows may refuse to bring another program's window forward; this raises it regardless.
+        stage.setAlwaysOnTop(true);stage.toFront();stage.requestFocus();stage.setAlwaysOnTop(false);
+    }
+    private void openAdhkar(){
+        openWindow();tabs.getSelectionModel().select(5);duasPane.open(duas.adhkar().nearest());
+    }
+    private void closeWindow(){
+        if(!keepRunning.get()||tray==null||!tray.available()){Platform.exit();return;}
+        savePosition();stage.hide();
+        if(!Boolean.parseBoolean(store.getPreference("trayExplained","false"))){
+            store.setPreference("trayExplained","true");tray.notify(i18n.text("app"),i18n.text("trayRunning"));
+        }
+    }
+    private List<MenuItem> trayMenu(){
+        var items=new ArrayList<MenuItem>();
+        items.add(menuItem("trayOpen",this::openWindow));items.add(new SeparatorMenuItem());
+        var state=player.stateProperty().get();boolean playing=state==SurahPlayer.State.PLAYING;
+        var current=new MenuItem(quran.surah(selectedSurah).name(i18n.arabic())
+                +(selectedRecitation==null?"":" · "+selectedRecitation.name(i18n.arabic())));
+        current.setDisable(true);items.add(current);
+        var play=menuItem(playing?"pause":"play",reader::togglePlayback);
+        play.setDisable(state==SurahPlayer.State.EMPTY||state==SurahPlayer.State.LOADING);items.add(play);
+        var previous=menuItem("previous",() -> selectSurah(selectedSurah-1,playing));previous.setDisable(selectedSurah==1);
+        var next=menuItem("next",() -> selectSurah(selectedSurah+1,playing));next.setDisable(selectedSurah==114);
+        items.add(previous);items.add(next);
+        if(duas!=null){
+            var saved=duas.library().state();
+            var reminders=new CheckMenuItem(i18n.text("duas"));reminders.setSelected(saved.enabled());
+            reminders.setOnAction(e -> remind(reminders.isSelected(),saved.intervalMinutes()));
+            var every=new Menu(i18n.text("trayEvery"));var choices=new ToggleGroup();
+            for(int minutes:new TreeSet<>(List.of(5,15,30,60,120,saved.intervalMinutes()))){
+                var choice=new RadioMenuItem(i18n.text("trayMinutes",minutes));choice.setToggleGroup(choices);
+                choice.setSelected(minutes==saved.intervalMinutes());
+                choice.setOnAction(e -> remind(duas.library().state().enabled(),minutes));every.getItems().add(choice);
+            }
+            var show=menuItem("trayDuaNow",duas::showNext);show.setDisable(saved.entries().isEmpty()&&duas.adhkar().current().isEmpty());
+            var read=menuItem(duas.adhkar().nearest()==Adhkar.Period.MORNING?"adhkarMorning":"adhkarEvening",this::openAdhkar);
+            items.addAll(List.of(new SeparatorMenuItem(),read,reminders,every,show));
+        }
+        var start=new CheckMenuItem(i18n.text("trayStartup"));start.setSelected(startWithWindows.get());
+        start.setDisable(!startup.supported());start.setOnAction(e -> startWithWindows.set(start.isSelected()));
+        var keep=new CheckMenuItem(i18n.text("trayKeep"));keep.setSelected(keepRunning.get());
+        keep.setOnAction(e -> keepRunning.set(keep.isSelected()));
+        items.addAll(List.of(new SeparatorMenuItem(),start,keep,new SeparatorMenuItem(),menuItem("trayQuit",Platform::exit)));
+        return items;
+    }
+    private MenuItem menuItem(String key,Runnable action){var item=new MenuItem(i18n.text(key));item.setOnAction(e -> action.run());return item;}
+    private void remind(boolean enabled,int minutes){
+        try {duas.remind(enabled,minutes);} catch(RuntimeException e){message("saveError");}
+        if(duasPane!=null)duasPane.settingsChanged();
+    }
+    /** Windows holds this setting, so it stays correct when changed elsewhere. */
+    private void loadStartup(){
+        startWithWindows.addListener((o,old,value) -> {
+            if(startupLoading)return;
+            io.submit(() -> {
+                try {startup.set(value);}
+                catch(IOException e){e.printStackTrace();fx(() -> {showStartup(!value);message("startupError");});}
+            });
+        });
+        if(startup.supported())io.submit(() -> {
+            try {boolean enabled=startup.enabled();fx(() -> showStartup(enabled));} catch(IOException e){e.printStackTrace();}
+        });
+    }
+    private void showStartup(boolean enabled){startupLoading=true;startWithWindows.set(enabled);startupLoading=false;}
 
     private void restoreWindow(){
         try {
@@ -590,6 +681,7 @@ public final class QuranReaderApp extends Application {
     private static String normalize(String value){return I18n.normalize(value);}
     @Override public void stop(){
         closing=true;
+        if(tray!=null)tray.close();
         if(duasPane!=null)duasPane.close();
         if(duas!=null)duas.close();
         if(autosave!=null)autosave.stop();
