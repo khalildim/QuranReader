@@ -1,0 +1,311 @@
+/* Colours come from the app icon: green binding, gold cover, coral bookmark. */
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("assets/AmiriQuran-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --green: #184d2b;
+  --green-deep: #0f3a1f;
+  --leaf: #3b9449;
+  --gold: #ffcb5e;
+  --sun: #ffb311;
+  --coral: #bd4028;
+  --page: #f9fcf9;
+  --tint: #e9f3ea;
+  --line: #c6dbc9;
+  --ink: #12301c;
+  --muted: #41594a;
+  --display: "Reem Kufi", "Segoe UI", Tahoma, sans-serif;
+  --body: "Readex Pro", "Segoe UI", Tahoma, sans-serif;
+  --gutter: clamp(1.25rem, 5vw, 5rem);
+  --wide: 80rem;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --z-content: 2;
+  --z-bar: 10;
+  --z-skip: 20;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 4rem; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1.0625rem/1.75 var(--body);
+  overflow-x: clip;
+}
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; }
+[dir=ltr] :is(h1, h2, .brand, .sheet h3) { word-spacing: .14em; }
+h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.2; }
+h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .22em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+code { font: .9em Consolas, monospace; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+.reading :focus-visible, .questions :focus-visible, .window-text :focus-visible, footer :focus-visible, .sheet :focus-visible { outline-color: var(--green); }
+
+.skip { position: fixed; inset-block-start: -5rem; inset-inline-start: 1rem; z-index: var(--z-skip); padding: .6rem 1rem; background: #fff; color: var(--ink); }
+.skip:focus { inset-block-start: 1rem; }
+
+/* Bar and hanging bookmark */
+.bar {
+  position: sticky; top: 0; z-index: var(--z-bar);
+  display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 2.25rem);
+  height: 4rem; padding-inline: var(--gutter);
+  background: var(--green-deep); color: #fff;
+}
+.bar a { text-decoration: none; }
+.brand { display: flex; align-items: center; gap: .7rem; font: 600 1.3rem/1 var(--display); white-space: nowrap; }
+.bar nav { position: relative; display: flex; gap: clamp(.9rem, 2vw, 1.9rem); margin-inline-start: auto; }
+.bar nav a, .lang { padding-block: .6rem; font-size: .975rem; }
+.bar nav:not(.has-line) a:hover, .lang:hover { text-decoration: underline; }
+.ribbon {
+  align-self: flex-start;
+  display: grid; place-items: center;
+  height: 6.1rem; padding: .9rem 1.15rem 1.9rem;
+  background: var(--coral); color: #fff; font-weight: 600;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.15rem), 0 100%);
+  animation: drop .9s .35s var(--ease) both;
+  transition: height .35s var(--ease);
+}
+.ribbon:hover { height: 6.7rem; }
+/* The bookmark's clip would hide an outer outline. */
+.ribbon:focus-visible { outline: 3px solid #fff; outline-offset: -7px; }
+
+.progress { position: absolute; inset: auto 0 0; height: 2px; background: var(--sun); transform: scaleX(0); transform-origin: 0 50%; }
+[dir=rtl] .progress { transform-origin: 100% 50%; }
+
+/* Opening: the title beside a mushaf that opens */
+.cover {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 8vw, 8rem);
+  padding: clamp(3.5rem, 6vw, 5.5rem) max(var(--gutter), calc((100vw - var(--wide)) / 2 + var(--gutter))) clamp(10rem, 22vw, 20rem);
+  background: radial-gradient(48rem 38rem at 28% 38%, #23683b, transparent 75%), var(--green-deep);
+  color: #fff;
+}
+[dir=ltr] .cover { background: radial-gradient(48rem 38rem at 72% 38%, #23683b, transparent 75%), var(--green-deep); }
+/* Eight-pointed star lattice, drawn as fine gold lines. */
+.cover::before, .download::before {
+  content: ""; position: absolute; inset: 0; opacity: .13;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffcb5e'%3E%3Cpath d='M60 18l12.3 12.3h17.4v17.4L102 60 89.7 72.3v17.4H72.3L60 102 47.7 89.7H30.3V72.3L18 60l12.3-12.3V30.3h17.4zM60 18V0M60 102v18M102 60h18M18 60H0M89.7 30.3L120 0M30.3 30.3L0 0M89.7 89.7L120 120M30.3 89.7L0 120'/%3E%3C/svg%3E") center / 120px;
+}
+.cover::before { mask-image: linear-gradient(#000 45%, transparent 88%); }
+.inscription { position: relative; z-index: var(--z-content); display: grid; justify-items: start; gap: 1.4rem; animation: rise .9s .1s var(--ease) both; }
+h1 { color: var(--gold); font-size: clamp(3.25rem, 7.4vw, 6rem); line-height: 1.12; letter-spacing: -.01em; }
+[dir=rtl] h1 { letter-spacing: 0; }
+.lede { max-width: 30rem; font-size: clamp(1.15rem, 1.8vw, 1.4rem); line-height: 1.65; }
+.meta { font-size: .95rem; color: #d9ebdc; }
+.mobile-note { max-width: 24rem; font-weight: 500; }
+
+/* A mushaf is bound on the right, so its cover opens to the right in both languages. */
+.stage { position: relative; display: grid; place-items: center; perspective: 2600px; }
+.book { position: relative; width: clamp(15rem, 25vw, 21.5rem); aspect-ratio: 340 / 470; transform-style: preserve-3d; transform: rotateX(8deg) rotateY(-16deg) rotateZ(1.5deg); }
+.board, .leaf, .front, .outside, .inside { position: absolute; inset: 0; }
+.board { background: var(--green); border-radius: .4rem; transform: translateZ(-22px); box-shadow: -2.5rem 3.5rem 4rem -.5rem rgb(3 20 9 / .75); }
+/* Stacked shadows give the block of pages its thickness. */
+.leaf {
+  inset: 2.2% 2% 2.2% 3%; display: grid; grid-template-rows: auto 1fr; gap: .4em; padding: 5.5% 6%;
+  background: #fffdf4; color: var(--ink); border-radius: .2rem 0 0 .2rem;
+  box-shadow: -2px 2px 0 #d9d3b8, -4px 4px 0 #fffdf4, -6px 6px 0 #d9d3b8, -8px 8px 0 #fffdf4, -10px 10px 0 #d9d3b8, inset -2.5rem 0 2rem -2rem rgb(18 48 28 / .28);
+  font-size: clamp(.8rem, 1.33vw, 1.14rem);
+}
+.leaf::after { content: ""; position: absolute; inset: 2.5%; border: 2px solid var(--leaf); outline: 1px solid var(--sun); outline-offset: 2px; pointer-events: none; }
+.surah { justify-self: stretch; padding: .15em; background: var(--green); color: var(--gold); font: 600 1.15em/1.6 var(--display); text-align: center; }
+.passage { align-self: center; font: 400 1.34em/2.15 "Amiri Quran", serif; text-align: center; }
+.passage b { color: var(--leaf); font-weight: 400; }
+.stage .book { margin-right: 22%; }
+.front { transform-origin: 100% 50%; transform-style: preserve-3d; transform: translateZ(4px) rotateY(118deg); }
+.can-turn { cursor: pointer; }
+.outside { width: 100%; height: 100%; border-radius: .4rem; backface-visibility: hidden; }
+.inside { width: 100%; height: 100%; border-radius: .4rem; transform: rotateY(180deg); backface-visibility: hidden; }
+
+.button {
+  display: inline-flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: .1rem .6rem;
+  padding: .95rem 1.7rem; border: 2px solid transparent; border-radius: .6rem;
+  font-weight: 600; line-height: 1.4; text-decoration: none;
+  transition: background-color .2s, color .2s, translate .2s var(--ease);
+}
+.button:active { translate: 0 2px; }
+.button small { font-size: .875rem; font-weight: 400; }
+.gold { background: var(--gold); color: var(--green-deep); font-size: 1.125rem; }
+.gold:hover { background: #fff; }
+.green { background: var(--green); color: #fff; }
+.green:hover { background: var(--green-deep); }
+.outline { border-color: var(--green); color: var(--green-deep); }
+.outline:hover { background: var(--green); color: #fff; }
+
+/* App window, lifted over the cover */
+.window-section { perspective: 1600px; max-width: var(--wide); margin: clamp(-15rem, -17vw, -6.5rem) auto 0; padding-inline: var(--gutter); }
+.window { position: relative; z-index: var(--z-content); overflow: hidden; border: 1px solid var(--green-deep); border-radius: .75rem; background: var(--tint); box-shadow: 0 2rem 4rem -1.5rem rgb(15 58 31 / .5); animation: rise 1.1s .4s var(--ease) both; }
+.window img { width: 100%; }
+.window .dark { position: absolute; inset: 0; clip-path: inset(0 0 0 100%); transition: clip-path .8s var(--ease); }
+.window[data-theme=dark] .dark { clip-path: inset(0); }
+.window-text { display: grid; grid-template-columns: 1.15fr 1fr auto; gap: 1.25rem clamp(1.5rem, 4vw, 4rem); align-items: start; padding-top: clamp(2.5rem, 4vw, 3.5rem); }
+.window-text p { max-width: 34rem; }
+.switch { display: flex; margin: 0; padding: 0; border: 0; }
+.switch legend { padding: 0 0 .4rem; font-size: .95rem; color: var(--muted); }
+.switch label { position: relative; cursor: pointer; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch span { display: block; padding: .55rem 1.3rem; border: 2px solid var(--green); }
+.switch label:first-of-type span { border-start-start-radius: .6rem; border-end-start-radius: .6rem; border-inline-end-width: 0; }
+.switch label:last-of-type span { border-start-end-radius: .6rem; border-end-end-radius: .6rem; }
+.switch input:checked + span { background: var(--green); color: #fff; }
+.switch input:focus-visible + span { outline: 3px solid var(--leaf); outline-offset: 3px; }
+
+/* Reading */
+.reading { max-width: var(--wide); margin-inline: auto; padding: clamp(6rem, 11vw, 9.5rem) var(--gutter) clamp(5rem, 9vw, 8rem); }
+.head { max-width: 44rem; }
+.head p { margin-top: 1rem; }
+.reader { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); margin-top: 2.5rem; }
+.ayahs { position: relative; }
+.ayahs li { position: relative; }
+.ayahs li + li { border-top: 1px solid var(--line); }
+.ayah { display: flex; align-items: center; gap: 1.1rem; width: 100%; padding: .35rem 1rem; border: 0; border-radius: .6rem; background: none; color: inherit; text-align: start; cursor: pointer; transition: background-color .25s; }
+.ayah:hover { background: var(--tint); }
+.ayah[aria-pressed=true] { background: #ffe5a8; }
+/* movement.js adds one highlight that glides between ayahs. */
+.ayahs .glide { position: absolute; inset: 0 0 auto; border-radius: .6rem; background: #ffe5a8; }
+.gliding .ayah[aria-pressed=true] { background: none; }
+.ayahs .glide, .ayahs .glide + li { border-top: 0; }
+.nav-line { position: absolute; bottom: .2rem; left: 0; width: 100px; height: 2px; background: var(--gold); transform-origin: 0 50%; opacity: 0; pointer-events: none; }
+.has-line a:hover { text-decoration: none; }
+.num { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--tint); font: 500 .95rem/1 var(--body); }
+.ayah[aria-pressed=true] .num { background: var(--green); color: #fff; }
+.quran { font: 400 clamp(1.45rem, 2.5vw, 2rem)/2.3 "Amiri Quran", serif; }
+.tafsir { position: sticky; top: 7.5rem; align-self: start; }
+.tafsir [lang=ar] { min-height: 15rem; margin-top: .9rem; }
+.tafsir-text { font-size: 1.125rem; line-height: 2; animation: fade .35s both; }
+.credit { padding-top: 1rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
+
+/* Listening */
+.listening { background: var(--tint); padding: clamp(5rem, 9vw, 8rem) max(var(--gutter), calc((100vw - var(--wide)) / 2 + var(--gutter))); }
+.listening h2 { max-width: 42rem; }
+.listen-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 3rem clamp(2rem, 5vw, 5rem); align-items: center; margin-top: 3rem; }
+.listening dl { display: grid; gap: 1.75rem; }
+.listening dl div { position: relative; padding-top: 1.1rem; }
+.listening dl div::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--leaf); transform: scaleX(var(--draw, 1)); transform-origin: 0 50%; }
+[dir=rtl] .listening dl div::before { transform-origin: 100% 50%; }
+dt { font-size: 1.25rem; font-weight: 600; }
+dd { max-width: 34rem; margin-top: .3rem; color: var(--muted); }
+/* A silent preview: the app highlights the ayah being recited, one at a time. */
+.player { display: grid; gap: 1.75rem; padding: clamp(1.75rem, 3.5vw, 3rem); border-radius: .75rem; background: radial-gradient(30rem 20rem at 50% 35%, #23683b, transparent 80%), var(--green-deep); color: #fff; box-shadow: 0 2.5rem 3.5rem -1.75rem rgb(15 58 31 / .6); }
+.player-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: .95rem; color: #d9ebdc; }
+.player-title strong { color: #fff; }
+.verses { display: grid; align-items: center; min-height: 13rem; overflow: hidden; }
+.verse { grid-area: 1 / 1; visibility: hidden; font: 400 clamp(1.65rem, 3vw, 2.5rem)/2.25 "Amiri Quran", serif; color: var(--gold); text-align: center; }
+.verse.on { visibility: visible; }
+.segments { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; }
+.segments i { height: .3rem; border-radius: 1rem; background: rgb(255 255 255 / .22); overflow: hidden; }
+.segments b { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
+[dir=rtl] .segments b { transform-origin: 100% 50%; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.controls .button { min-width: 11.5rem; font-family: inherit; cursor: pointer; }
+.repeat { padding: .65rem 1.2rem; border: 2px solid #8fbf9b; border-radius: .6rem; background: none; color: #fff; font: 500 1rem/1.5 var(--body); cursor: pointer; transition: background-color .2s, color .2s; }
+.repeat[aria-pressed=true] { background: #fff; border-color: #fff; color: var(--green-deep); }
+.controls .switch { margin-inline-start: auto; align-items: center; }
+.controls .switch legend { float: inline-start; padding: 0 0 0; margin-inline-end: .75rem; color: #d9ebdc; }
+.controls .switch span { padding: .55rem .9rem; border-color: #8fbf9b; }
+.controls .switch label:nth-of-type(2) span { border-inline-end-width: 0; }
+.controls .switch input:checked + span { background: #fff; color: var(--green-deep); }
+.controls .switch input:focus-visible + span { outline-color: var(--sun); }
+
+/* Adhkar */
+.adhkar { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: clamp(2.5rem, 6vw, 6rem); align-items: center; padding: clamp(5rem, 9vw, 8rem) 0 clamp(6rem, 11vw, 10rem); padding-inline-start: max(var(--gutter), calc((100vw - var(--wide)) / 2 + var(--gutter))); background: var(--green); color: #fff; overflow: hidden; }
+.adhkar h2 { color: var(--gold); }
+.adhkar-text > * + * { margin-top: 1.25rem; }
+.adhkar li { padding-block: .8rem; border-top: 1px solid rgb(255 255 255 / .28); }
+.aside { font-size: .95rem; color: #d9ebdc; }
+.desk { position: relative; }
+.page { width: 100%; border-start-start-radius: .75rem; border-end-start-radius: .75rem; object-fit: cover; object-position: right top; aspect-ratio: 1.35; }
+[dir=ltr] .page { object-position: left top; }
+.popup { position: absolute; bottom: -3.5rem; inset-inline-start: -2rem; width: min(27.5rem, 78%); box-shadow: 0 1.5rem 3rem -.5rem rgb(4 24 11 / .65); }
+
+/* Keyboard */
+.keys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2rem clamp(2rem, 6vw, 5rem); max-width: var(--wide); margin-inline: auto; padding: clamp(4rem, 7vw, 6rem) var(--gutter); }
+.keys h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
+.keys ul { display: flex; flex-wrap: wrap; gap: 1.1rem 2rem; flex: 1 1 30rem; }
+.keys li { display: flex; align-items: center; gap: .7rem; }
+kbd { padding: .3rem .65rem; border: 1px solid var(--green); border-bottom-width: 3px; border-radius: .4rem; background: #fff; font: 500 .95rem/1.4 var(--body); white-space: nowrap; }
+
+/* Download: an open mushaf, one edition on each page */
+.download { position: relative; overflow: hidden; padding: clamp(5rem, 9vw, 8rem) var(--gutter); background: radial-gradient(56rem 34rem at 50% 45%, #23683b, transparent 75%), var(--green-deep); color: #fff; }
+.download-in { position: relative; z-index: var(--z-content); max-width: 62rem; margin-inline: auto; text-align: center; }
+.download h2 { color: var(--gold); }
+.version { margin-top: .5rem; font-size: 1.1rem; }
+.spread {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-top: 3rem; padding: .8rem;
+  background: var(--gold); border: .7rem solid var(--leaf); border-radius: .6rem;
+  box-shadow: 0 3rem 4rem -1.5rem rgb(3 20 9 / .75); perspective: 1800px;
+}
+/* The fold between the pages, and the bookmark hanging from it. */
+.spread::after { content: ""; position: absolute; inset: .8rem calc(50% - 3.5rem); background: linear-gradient(90deg, transparent, rgb(18 48 28 / .3) 50%, transparent); pointer-events: none; }
+.spread::before { content: ""; position: absolute; top: 100%; left: calc(50% - 1rem); width: 2rem; height: 4rem; background: var(--coral); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .9rem), 0 100%); }
+.sheet { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 1rem; padding: clamp(2.75rem, 5vw, 4rem) clamp(2rem, 4.5vw, 4rem); background: #fffdf4; color: var(--ink); }
+.sheet::before { content: ""; position: absolute; inset: 1rem; border: 2px solid var(--leaf); outline: 1px solid var(--sun); outline-offset: 3px; pointer-events: none; }
+.sheet h3 { font: 600 clamp(1.7rem, 2.8vw, 2.2rem)/1.3 var(--display); }
+.sheet p { max-width: 20rem; }
+.sheet .button { position: relative; z-index: 1; margin-top: .75rem; }
+.warning { max-width: 42rem; margin: 6.5rem auto 0; }
+.warning p { margin-top: .6rem; }
+
+/* Questions */
+.questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem clamp(2rem, 5vw, 5rem); max-width: var(--wide); margin-inline: auto; padding: clamp(5rem, 9vw, 8rem) var(--gutter); }
+details { border-bottom: 1px solid var(--line); }
+summary { display: flex; justify-content: space-between; gap: 1.5rem; padding-block: 1.15rem; font-size: 1.15rem; font-weight: 500; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; flex: none; align-self: center; width: .6rem; height: .6rem; margin-inline-end: .4rem; border: solid var(--leaf); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .3s var(--ease); }
+details[open] summary::after { rotate: 225deg; }
+details p { max-width: 42rem; padding-bottom: 1.4rem; color: var(--muted); }
+
+footer { padding: 2.5rem max(var(--gutter), calc((100vw - var(--wide)) / 2 + var(--gutter))); background: var(--green-deep); color: #e3f0e5; font-size: .95rem; }
+.links { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin-top: .75rem; }
+
+@keyframes drop { from { translate: 0 -100%; } }
+@keyframes rise { from { opacity: 0; translate: 0 2rem; } }
+@keyframes fade { from { opacity: 0; } }
+
+@media (max-width: 60rem) {
+  .bar nav { display: none; }
+  .lang { margin-inline-start: auto; }
+  .window-text { grid-template-columns: 1fr; }
+  .adhkar, .listen-grid { grid-template-columns: 1fr; }
+  .desk { margin-inline-start: clamp(1rem, 6vw, 3rem); }
+  .questions { grid-template-columns: 1fr; }
+}
+@media (max-width: 48rem) {
+  .reader { grid-template-columns: 1fr; }
+  .tafsir { position: static; }
+  .tafsir [lang=ar] { min-height: 0; margin-bottom: 1.25rem; }
+  .spread { grid-template-columns: 1fr; }
+  .spread::after { inset: calc(50% - 2rem) .8rem; background: linear-gradient(transparent, rgb(18 48 28 / .25) 50%, transparent); }
+  .cover { grid-template-columns: 1fr; gap: 3.5rem; text-align: center; }
+  .inscription { justify-items: center; }
+  .book { width: 15.5rem; }
+  .ayah { padding-inline: .5rem; }
+  /* Show a legible part of the app instead of shrinking the whole window. */
+  .window { height: 19rem; }
+  .window img { width: 44rem; max-width: none; }
+  .window .dark { inset: 0 auto auto 0; }
+  [dir=rtl] .window .dark { inset: 0 0 auto auto; }
+  .controls .switch { margin-inline-start: 0; }
+  .verses { min-height: 15rem; }
+  .popup { inset-inline-start: -.5rem; width: 88%; }
+}
+@media (max-width: 30rem) {
+  .bar { gap: .9rem; }
+  .brand { gap: .5rem; font-size: 1.15rem; }
+  .brand img { width: 28px; height: 28px; }
+  /* A shorter bookmark keeps clear of the text while scrolling. */
+  .ribbon, .ribbon:hover { height: 5rem; padding: .9rem .85rem 1.4rem; font-size: .975rem; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .7rem), 0 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
