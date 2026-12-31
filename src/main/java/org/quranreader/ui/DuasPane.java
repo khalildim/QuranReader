@@ -14,6 +14,7 @@ public final class DuasPane extends ScrollPane implements AdhkarPages {
     private final Spinner<Integer> interval;
     private final Label status=new Label(),savedSettings=new Label();
     private final ChangeListener<String> statusListener;
+    private final ChangeListener<Number> countListener=(o,old,value)->updateCounts();
     private final VBox body=new VBox(8),daily;
     private final ToggleGroup collections=new ToggleGroup();
     public DuasPane(I18n i18n,DuaController controller) {
@@ -39,6 +40,7 @@ public final class DuasPane extends ScrollPane implements AdhkarPages {
         savedSettings.getStyleClass().add("muted");
         status.visibleProperty().bind(status.textProperty().isNotEmpty());status.managedProperty().bind(status.visibleProperty());
         statusListener=(o,old,value)->status.setText(value.isEmpty()?"":i18n.text(value));
+        controller.countedProperty().addListener(countListener);
         controller.statusProperty().addListener(statusListener);statusListener.changed(null,"",controller.statusProperty().get());
         list.setId("dua-list");list.setPrefHeight(380);list.setPlaceholder(label("duaEmpty"));
         list.setCellFactory(view->{
@@ -199,5 +201,6 @@ public final class DuasPane extends ScrollPane implements AdhkarPages {
         dialog.setHeaderText(null);
     }
     private void error(String key){var alert=new Alert(Alert.AlertType.ERROR,i18n.text(key));decorate(alert);alert.showAndWait();}
-    @Override public void close(){controller.statusProperty().removeListener(statusListener);}
+    private void updateCounts(){for(var node:body.getChildren())if(node instanceof AdhkarView view)view.update();}
+    @Override public void close(){controller.statusProperty().removeListener(statusListener);controller.countedProperty().removeListener(countListener);}
 }

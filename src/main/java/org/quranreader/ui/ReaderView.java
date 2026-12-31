@@ -9,6 +9,7 @@ public interface ReaderView {
     void selectAyah(int ayah);
     void focusText();
     void fontSize(double value);
+    void fontFace(QuranFont value);
     void highlight();
     void refresh();
     void download(boolean available,Download current);

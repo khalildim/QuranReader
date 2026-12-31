@@ -24,6 +24,7 @@ final class MushafSection extends Region {
     private final Map<Integer,Text> numbers=new HashMap<>();
     private Part part;
     private double fontSize;
+    private QuranFont fontFace;
     private int selected,reciting,hovered;
     private Set<Integer> bookmarks=Set.of();
 
@@ -66,12 +67,18 @@ final class MushafSection extends Region {
         getChildren().addAll(hover,marks,basmala,flow);
     }
     void show(Part value,double size) {
-        if(value.equals(part)&&size==fontSize)return;
+        show(value,size,QuranFont.DEFAULT);
+    }
+    void show(Part value,double size,QuranFont face) {
+        if(value.equals(part)&&size==fontSize&&face==fontFace)return;
+        fontFace=face;
         part=value;fontSize=size;hovered=0;chosen.clear();heard.clear();pointed.clear();
-        var font=Font.font("Amiri Quran",size);
+        var font=face.font(size);
         flow.getChildren().clear();texts.clear();numbers.clear();
         int skip=value.first()==1?basmalaLength(value.surah()):0;
         basmala.setText(skip>0?value.surah().verses().getFirst().text().substring(0,skip):"");basmala.setFont(font);
+        // The font size of the window would otherwise replace the one set in code.
+        basmala.setStyle(face.css()+"-fx-font-size: "+size+"px;");
         LayoutSupport.shown(basmala,skip>0);
         for(int ayah=value.first();ayah<=value.last();ayah++) {
             String content=value.surah().verses().get(ayah-1).text();

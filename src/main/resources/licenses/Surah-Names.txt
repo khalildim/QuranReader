@@ -1,0 +1,12 @@
+Surah name font v2
+Attribution: QUL (Quranic Universal Library), Tarteel and contributors.
+Source catalogue: https://qul.tarteel.ai/resources/font/surah-name-font-v2
+Public distribution: https://quranfonts.com/fonts/Surah%20name%20font%20v2/surah-name-v2.ttf
+
+Licensed under Creative Commons Attribution 4.0 International, as listed by QUL:
+https://creativecommons.org/licenses/by/4.0/
+Full licence: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The bundled font file is unchanged. Its decorative glyphs are used only for
+surah headings, alongside the ordinary accessible surah names. No endorsement
+by the font authors or either source website is implied.

@@ -24,6 +24,7 @@ public final class AdhkarPage extends Spread implements AdhkarPages {
     private final Spinner<Integer> interval,duration;
     private final ScrollPane reading;
     private final ChangeListener<String> statusListener;
+    private final ChangeListener<Number> countListener;
     private Adhkar.Period period;
     private boolean updating;
 
@@ -77,6 +78,9 @@ public final class AdhkarPage extends Spread implements AdhkarPages {
         second.getChildren().addAll(heading,list,settings);second.setSpacing(8);
         statusListener=(o,old,value)->problem.setText(value.isEmpty()?"":i18n.text(value));
         controller.statusProperty().addListener(statusListener);statusListener.changed(null,"",controller.statusProperty().get());
+        // Counts also change on a reminder and with the day; the passage being read keeps its place.
+        countListener=(o,old,value)->{list.refresh();if(current()!=null)showCount();};
+        controller.countedProperty().addListener(countListener);
         open(adhkar.nearest());
     }
     private final class Row extends ListCell<Adhkar.Dhikr> {
@@ -159,5 +163,5 @@ public final class AdhkarPage extends Spread implements AdhkarPages {
         enabled.setSelected(state.enabled());interval.getValueFactory().setValue(state.intervalMinutes());duration.getValueFactory().setValue(state.displaySeconds());
         updating=false;
     }
-    @Override public void close(){controller.statusProperty().removeListener(statusListener);}
+    @Override public void close(){controller.statusProperty().removeListener(statusListener);controller.countedProperty().removeListener(countListener);}
 }

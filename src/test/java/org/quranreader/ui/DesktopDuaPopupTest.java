@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.*;
 import javax.swing.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.*;
@@ -192,5 +192,72 @@ class DesktopDuaPopupTest {
             for(int[] corner:new int[][]{{0,0},{right,0},{0,bottom},{right,bottom}})assertEquals(0,image.getRGB(corner[0],corner[1])>>>24,"Corners must be see-through");
             assertEquals(0xffffcb5e,image.getRGB(right/2,0),"The gold line reaches the edge");
         });
+    }
+    @Test void mushafPopupKeepsTheLinesOfAPassageTogether() throws Exception {
+        var text=new org.quranreader.data.QuranText().surah(2).verses().get(254).text();
+        SwingUtilities.invokeAndWait(()->{
+            var panel=new MushafPopupPanel(new DuaPopup.Content("Dua",text,"Quran 2:255","",false,true,15,HINTS),440,900,()->{});
+            var pane=(JTextPane)find(panel);var metrics=pane.getFontMetrics(pane.getFont());
+            try {
+                double first=pane.modelToView2D(0).getY(),last=pane.modelToView2D(text.length()-1).getY();
+                int lines=1;double y=first;for(int i=0;i<text.length();i++){double next=pane.modelToView2D(i).getY();if(next>y+4){lines++;y=next;}}
+                double distance=(last-first)/(lines-1);
+                assertTrue(lines>3);assertTrue(distance<metrics.getHeight()*.9,"Lines are "+distance+" apart");
+                assertTrue(distance>=pane.getFont().getSize()*1.45,"Lines are "+distance+" apart");
+            } catch(javax.swing.text.BadLocationException e){throw new AssertionError(e);}
+        });
+    }
+    private static Component find(Container parent) {
+        for(var child:parent.getComponents()) {
+            if("dua-reminder-text".equals(child.getName()))return child;
+            if(child instanceof Container c){var found=find(c);if(found!=null)return found;}
+        }
+        return null;
+    }
+    private static void at(Runnable work) throws Exception {SwingUtilities.invokeAndWait(work);}
+    @Test void slidingPopupComesFromTheRightAndLeavesTheSameWay() throws Exception {
+        var failure=new AtomicReference<Throwable>();var popup=new DesktopDuaPopup(failure::set,()->null,()->true,Runnable::run);
+        try {
+            var places=new java.util.ArrayList<Integer>();var window=new AtomicReference<JWindow>();var panel=new AtomicReference<Component>();var gone=new CountDownLatch(1);
+            popup.show(new DuaPopup.Content("Dua","رَبَّنَا","Quran 3:8","",true,true,3,HINTS));
+            at(()->{
+                window.set(window());panel.set(window.get().getContentPane().getComponent(0));var screen=window.get().getGraphicsConfiguration().getBounds();
+                assertTrue(window.get().getBounds().getMaxX()<=screen.getMaxX(),"It must not reach a second screen");
+                panel.get().addComponentListener(new ComponentAdapter(){@Override public void componentMoved(ComponentEvent e){places.add(panel.get().getX());}});
+                window.get().addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){gone.countDown();}});places.add(panel.get().getX());
+            });
+            Thread.sleep(1000);int count[]={0},rest[]={0};
+            at(()->{
+                rest[0]=panel.get().getX();assertEquals(0,rest[0]);count[0]=places.size();
+                assertTrue(count[0]>5,"Steps: "+places);assertTrue(places.getFirst()>rest[0]);
+                for(int i=1;i<places.size();i++)assertTrue(places.get(i)<=places.get(i-1),"It only moves inwards: "+places);
+            });
+            assertTrue(gone.await(6,TimeUnit.SECONDS));
+            at(()->{
+                var out=places.subList(count[0],places.size());assertTrue(out.size()>3,"Steps: "+out);
+                for(int i=1;i<out.size();i++)assertTrue(out.get(i)>=out.get(i-1),"It leaves to the right: "+out);
+                assertTrue(out.getLast()>rest[0]);
+            });
+            assertFalse(popup.isShowing());assertNull(failure.get());
+        } finally {popup.close();at(()->{});}
+    }
+    @Test void stoppingOnThePopupOrClickingItCountsOnce() throws Exception {
+        var pointer=new AtomicReference<Point>();var failure=new AtomicReference<Throwable>();var reads=new AtomicInteger();
+        var popup=new DesktopDuaPopup(failure::set,pointer::get,()->true,Runnable::run);
+        var content=new DuaPopup.Content("Dua","Test","Source","",false,false,20,new DuaPopup.Hints("Stays","{0}","Counted"));
+        try {
+            popup.show(content,reads::incrementAndGet);at(()->{});Thread.sleep(900);assertEquals(0,reads.get(),"Showing alone does not count");
+            var inside=new AtomicReference<Point>();at(()->{var b=window().getBounds();inside.set(new Point(b.x+b.width/2,b.y+b.height/2));});
+            pointer.set(inside.get());Thread.sleep(150);pointer.set(null);Thread.sleep(600);assertEquals(0,reads.get(),"Crossing the popup is not reading");
+            pointer.set(inside.get());Thread.sleep(900);assertEquals(1,reads.get());
+            at(()->assertEquals("Counted",named(window(),"dua-reminder-hint",JLabel.class).getText()));
+            pointer.set(null);Thread.sleep(200);pointer.set(inside.get());Thread.sleep(700);
+            at(()->{var text=named(window(),"dua-reminder-text",JTextPane.class);for(int i=0;i<2;i++)text.dispatchEvent(new MouseEvent(text,MouseEvent.MOUSE_CLICKED,0,0,1,1,1,false));});
+            assertEquals(1,reads.get(),"One reminder counts once");
+            // The pointer happens to rest where the next reminder appears.
+            Thread.sleep(700);popup.show(content,reads::incrementAndGet);at(()->{});Thread.sleep(1500);assertEquals(1,reads.get(),"An unmoved pointer is not a reader");
+            at(()->{var text=named(window(),"dua-reminder-text",JTextPane.class);text.dispatchEvent(new MouseEvent(text,MouseEvent.MOUSE_CLICKED,0,0,1,1,1,false));});
+            assertEquals(2,reads.get(),"A click counts");assertNull(failure.get());
+        } finally {popup.close();at(()->{});}
     }
 }

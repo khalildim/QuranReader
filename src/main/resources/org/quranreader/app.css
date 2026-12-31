@@ -86,7 +86,7 @@
 .page-bar .toggle-button:selected { -fx-background-color: -panel; -fx-font-weight: bold; }
 .page-bar .toggle-button:selected .icon-shape { -fx-fill: -fx-accent; }
 .page-bar .toggle-button:focused { -fx-border-color: -fx-accent; -fx-border-radius: 7; }
-.quran-passage { -fx-font-family: "Amiri Quran"; -fx-font-size: 22px; }
+.quran-passage { -fx-font-family: "Scheherazade New"; -fx-font-size: 22px; }
 .arabic-passage { -fx-font-size: 17px; }
 #dua-list .quran-passage { -fx-font-size: 18px; }
 .context-menu { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 7, 6; -fx-padding: 5; }

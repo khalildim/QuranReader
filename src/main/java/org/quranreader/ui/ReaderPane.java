@@ -46,6 +46,7 @@ public final class ReaderPane extends BorderPane implements ReaderView {
     private int anchoredAyah=1;
     private long revealGeneration,anchoredGeneration=-1;
     private double fontSize;
+    private QuranFont fontFace=QuranFont.DEFAULT;
 
     public ReaderPane(I18n i18n,SurahPlayer player,Actions actions,double fontSize,boolean followAudio,double speed) {
         this.i18n=i18n;this.player=player;this.actions=actions;this.fontSize=fontSize;
@@ -180,7 +181,7 @@ public final class ReaderPane extends BorderPane implements ReaderView {
         /** Very long lines are tiring to follow, so wide windows keep a centred column. */
         @Override protected double contentWidth(double available){return Math.min(available,fontSize*32);}
         @Override protected void show(QuranText.Verse value) {
-            row.verse(value.ayah(),value.text(),fontSize);
+            row.verse(value.ayah(),value.text(),fontSize,fontFace);
             setAccessibleText(i18n.text("ayah",value.ayah())+" "+value.text());
         }
         @Override protected void updateItem(QuranText.Verse value,boolean empty){super.updateItem(value,empty);mark();}
@@ -227,7 +228,7 @@ public final class ReaderPane extends BorderPane implements ReaderView {
         if(!player.repeat(choice,count,selected)){scope.setValue("wholeSurah");actions.notice("notTimed");}
     }
     public void show(QuranText.Surah value,String reciter,int readingAyah){
-        surah=value;title.setText(value.number()+" · "+value.name(i18n.arabic()));
+        surah=value;SurahHeading.show(title,value,i18n);
         subtitle.setText(reciter==null?i18n.text("hafs"):reciter+"  ·  "+i18n.text("hafs"));
         bookmarks=actions.bookmarks(value.number());
         selecting=true;verses.getItems().setAll(value.verses());selecting=false;
@@ -279,6 +280,7 @@ public final class ReaderPane extends BorderPane implements ReaderView {
     public void focusText(){verses.requestFocus();}
     public int selectedAyah(){return selected;}
     public void fontSize(double value){if(value==fontSize)return;fontSize=value;verses.refresh();layoutChanged();}
+    @Override public void fontFace(QuranFont value){if(value==fontFace)return;fontFace=value;verses.refresh();layoutChanged();}
     public void highlight(){
         reciting=player.ayahProperty().get();cells.forEach(VerseCell::mark);
         if(follow.isSelected()&&reciting>0){revealGeneration++;verses.scrollTo(reciting-1);}

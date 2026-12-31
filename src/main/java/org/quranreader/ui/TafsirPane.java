@@ -30,7 +30,7 @@ public final class TafsirPane extends BorderPane {
         var header=new VBox(8,heading,attribution,reference);header.setPadding(new Insets(0,0,14,0));setTop(header);
 
         verse.getStyleClass().add("tafsir-verse");verse.setId("tafsir-verse");
-        verse.setStyle("-fx-font-family: 'Amiri Quran'; -fx-font-size: "+fontSize+"px;");
+        fontFace(QuranFont.DEFAULT,fontSize);
         text.setId("tafsir-text");text.setStyle("-fx-font-size: "+Math.clamp(fontSize*.75,20,32)+"px;");
         footnotes.setId("tafsir-footnotes");footnotes.setStyle("-fx-font-size: 19px;");
         var explanation=new Label(i18n.text("tafsirExplanation"));explanation.getStyleClass().add("section-title");
@@ -60,6 +60,7 @@ public final class TafsirPane extends BorderPane {
         label.setAlignment(Pos.TOP_RIGHT);label.setTextAlignment(TextAlignment.RIGHT);
         return label;
     }
+    public void fontFace(QuranFont font,double size){verse.setStyle(font.css()+"-fx-font-size: "+size+"px;");verse.setFont(font.font(size));}
     private void navigate(int value) {show(value);selection.accept(value);}
     private void show(int value) {
         var entry=tafsir.entry(surah.number(),value);ayah=value;
