@@ -1,0 +1,246 @@
+/* The mushaf design. Loaded after app.css, whose shared controls and dialogs it recolours. */
+.root {
+    -frame: #0f3a1f;
+    -frame-raised: #184d2b;
+    -frame-line: #3c6e4c;
+    -on-frame: #f2f8f1;
+    -on-frame-dim: #b9d3bd;
+    -gold: #ffcb5e;
+    -on-gold: #12291a;
+    -leaf: #246b38;
+    -mark: #ffe3a1;
+    -mark-ink: #12291a;
+    -mark-soft: #cfe6d2;
+    -red: #bd4028;
+    -paper: #fbfdfa;
+    -panel: #e8f2e8;
+    -ink: #12291a;
+    -muted: #4b6353;
+    -selected: #246b38;
+    -line: #c4d8c7;
+    -highlight: #ffe3a1;
+    -fx-font-size: 15px;
+    -fx-base: #f1f7f1;
+    -fx-accent: #246b38;
+    -fx-focus-color: #246b38;
+    -fx-faint-focus-color: transparent;
+}
+.root.dark {
+    -frame: #06130b;
+    -frame-raised: #12301c;
+    -leaf: #8fd19c;
+    -mark: #474622;
+    -mark-ink: #fbf1d5;
+    -mark-soft: #1d4a33;
+    -red: #e0674e;
+    -paper: #0e2417;
+    -panel: #173522;
+    -ink: #edf5ec;
+    -muted: #a9c2ae;
+    -selected: #2b6b45;
+    -line: #2c4d38;
+    -highlight: #474622;
+    -fx-base: #1b3b28;
+    -fx-accent: #8fd19c;
+    -fx-focus-color: #ffcb5e;
+}
+
+/* Window */
+.app-root.mushaf { -fx-background-color: -frame; }
+.mushaf-header { -fx-padding: 8 20 6 20; }
+.mushaf-brand { -fx-text-fill: -gold; -fx-font-size: 20px; -fx-font-weight: bold; }
+.mushaf-header .toggle-button, .mushaf-header .button {
+    -fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 8; -fx-text-fill: -on-frame;
+    -fx-padding: 9 14; -fx-font-size: 15px; -fx-cursor: hand;
+}
+.mushaf-header .toggle-button:hover, .mushaf-header .button:hover { -fx-background-color: -frame-raised; }
+.mushaf-header .toggle-button:selected { -fx-background-color: -gold; -fx-text-fill: -on-gold; -fx-font-weight: bold; }
+.mushaf-header .button.gold { -fx-background-color: -gold; -fx-text-fill: -on-gold; }
+.mushaf-header .toggle-button:focus-visible, .mushaf-header .button:focus-visible { -fx-border-color: -gold; -fx-border-radius: 8; -fx-border-width: 2; -fx-padding: 7 12; }
+.mushaf-header .toggle-button:selected:focus-visible { -fx-border-color: white; }
+.mushaf-header .icon-shape { -fx-fill: -on-frame; }
+.toast { -fx-background-color: -gold; -fx-background-radius: 8; -fx-text-fill: -on-gold; -fx-padding: 10 20; -fx-font-weight: bold; }
+
+/* Surah index */
+.mushaf-index { -fx-spacing: 10; }
+.mushaf-index .text-field { -fx-background-color: -frame-line, -frame-raised; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; -fx-text-fill: -on-frame; -fx-prompt-text-fill: -on-frame-dim; -fx-padding: 11 14; }
+.mushaf-index .text-field:focused { -fx-background-color: -gold, -frame-raised; -fx-background-insets: 0, 2; }
+.mushaf-index .list-view { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
+.mushaf-index .list-cell { -fx-background-color: transparent; -fx-background-radius: 8; -fx-padding: 0 12; }
+.mushaf-index .list-cell .label { -fx-text-fill: -on-frame; }
+.mushaf-index .surah-name { -fx-font-size: 16px; -fx-font-weight: bold; }
+.mushaf-index .surah-number, .mushaf-index .surah-count { -fx-font-size: 13px; }
+.mushaf-index .list-cell:filled:hover { -fx-background-color: -frame-raised; }
+.mushaf-index .list-cell:filled:selected { -fx-background-color: -gold; }
+.mushaf-index .list-cell:filled:selected .label { -fx-text-fill: -on-gold; }
+.mushaf-index .list-view .placeholder .label { -fx-text-fill: -on-frame; }
+
+/* Facing pages */
+.spread { -fx-background-color: -gold, -frame-raised, -paper; -fx-background-insets: 0, 2, 8; -fx-background-radius: 16, 14, 9; -fx-padding: 8; }
+.mushaf-sheet { -fx-padding: 16 24 0 24; }
+.spine { -fx-background-color: linear-gradient(to right, transparent, rgba(6,19,11,.14) 48%, rgba(6,19,11,.24) 50%, rgba(6,19,11,.14) 52%, transparent); }
+.root.dark .spine { -fx-background-color: linear-gradient(to right, transparent, rgba(0,0,0,.3) 48%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.3) 52%, transparent); }
+.page-choice .toggle-button { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; -fx-text-fill: -ink; -fx-padding: 8; -fx-cursor: hand; }
+.page-choice .toggle-button:selected { -fx-background-color: -selected; -fx-text-fill: white; }
+.page-heading { -fx-font-size: 23px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.page-label { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: -leaf; }
+.section-title { -fx-font-size: 18px; }
+.ruled-below { -fx-border-color: transparent transparent -line transparent; -fx-padding: 8 0 12 0; }
+.ruled-above { -fx-border-color: -line transparent transparent transparent; -fx-padding: 10 0 12 0; }
+.plate { -fx-background-color: -frame-line, #184d2b, -gold, #184d2b; -fx-background-insets: 0, 0, 3, 4; -fx-background-radius: 6, 6, 4, 3; -fx-padding: 9 20; }
+.plate .label { -fx-text-fill: #f2f8f1; -fx-font-size: 13px; }
+.plate .plate-title { -fx-text-fill: -gold; -fx-font-size: 24px; -fx-font-weight: bold; }
+.ribbon { -fx-fill: -red; }
+
+/* Quran text */
+.mushaf-sheet .mushaf-list, .mushaf-sheet .mushaf-list .list-cell { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
+.mushaf-list:focus-visible { -fx-border-color: -line; -fx-border-width: 1; -fx-border-radius: 6; }
+.mushaf-sheet .mushaf-list .list-cell:filled:selected, .mushaf-sheet .mushaf-list .list-cell:filled:hover { -fx-background-color: transparent; }
+.mushaf-text { -fx-fill: -ink; }
+.mushaf-text.on { -fx-fill: -mark-ink; }
+.mushaf-list .mushaf-basmala { -fx-text-fill: -leaf; -fx-padding: 0; }
+.mushaf-number { -fx-fill: -leaf; }
+.mushaf-number.bookmarked { -fx-fill: -red; }
+.mushaf-number.on { -fx-fill: -mark-ink; }
+.mushaf-number.on.bookmarked { -fx-fill: #a3301a; }
+.root.dark .mushaf-number.on { -fx-fill: #ffcb5e; }
+.root.dark .mushaf-number.on.bookmarked { -fx-fill: #ff9a82; }
+.ayah-mark.selected { -fx-fill: -mark; }
+.ayah-mark.reciting { -fx-fill: -mark-soft; }
+.ayah-mark.hovered { -fx-fill: -panel; }
+.commentary { -fx-font-size: 18px; -fx-line-spacing: 9px; }
+#tafsir-footnotes { -fx-font-size: 15px; -fx-line-spacing: 6px; }
+
+/* Player */
+.player-bar { -fx-background-color: -gold, -frame; -fx-background-insets: 0, 2 0 0 0; -fx-padding: 9 22 11 22; }
+.player-bar .label, .player-bar .check-box { -fx-text-fill: -on-frame; }
+.player-bar .now-title { -fx-font-size: 16px; -fx-font-weight: bold; }
+.player-bar .button, .player-bar .toggle-button { -fx-text-fill: -on-frame; }
+.player-bar .icon-button .icon-shape { -fx-fill: -on-frame; }
+.player-bar .icon-button { -fx-background-color: transparent; -fx-background-radius: 22; -fx-padding: 11; }
+.player-bar .icon-button:hover { -fx-background-color: -frame-raised; }
+.player-bar .icon-button:focus-visible { -fx-background-color: -gold, -frame; -fx-background-insets: 0, 2; }
+.player-bar .button.gold { -fx-font-size: 16px; -fx-font-weight: bold; -fx-padding: 11 18; }
+.player-bar .reciter-link { -fx-background-color: -frame-line, -frame-raised; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; -fx-padding: 4 12; -fx-text-fill: -on-frame; -fx-font-size: 14px; -fx-cursor: hand; }
+.player-bar .reciter-link:hover { -fx-background-color: -gold, -frame-raised; }
+.player-bar .reciter-link:focus-visible { -fx-background-color: -gold, -frame-raised; -fx-background-insets: 0, 2; }
+.mushaf-sheet.quick-panel { -fx-background-color: -gold, #184d2b, -paper; -fx-background-insets: 0, 2, 7; -fx-background-radius: 17, 15, 10; -fx-padding: 19 21 17 21; -fx-effect: dropshadow(gaussian, rgba(0,0,0,.45), 30, 0, 0, 8); }
+.player-bar .combo-box, .player-bar .toggle-button { -fx-background-color: -frame-line, -frame-raised; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; }
+.player-bar .combo-box:focus-visible, .player-bar .toggle-button:focus-visible { -fx-background-color: -gold, -frame-raised; -fx-background-insets: 0, 2; }
+.player-bar .toggle-button { -fx-padding: 9 14; -fx-cursor: hand; }
+.player-bar .combo-box > .list-cell { -fx-text-fill: -on-frame; -fx-background-color: transparent; -fx-padding: 5 8; }
+.player-bar .combo-box .arrow { -fx-background-color: -on-frame; }
+.player-bar .check-box .box { -fx-background-color: -on-frame-dim, -frame-raised; -fx-background-insets: 0, 1; -fx-background-radius: 5, 4; }
+.player-bar .check-box:selected .box { -fx-background-color: -gold; }
+.player-bar .check-box:selected .mark { -fx-background-color: -on-gold; }
+.player-bar .check-box:focus-visible .box { -fx-background-color: white, -frame-raised; -fx-background-insets: -2, 1; }
+.ayah-track { -fx-cursor: hand; -fx-background-radius: 5; }
+.ayah-track:hover { -fx-background-color: -frame-raised; }
+.ayah-track:focus-visible { -fx-border-color: -gold; -fx-border-radius: 5; }
+
+/* Controls on the pages */
+.mushaf-sheet .button, .mushaf-sheet .menu-button, .mushaf-sheet .toggle-button, .dialog-pane .button, .dialog-pane .menu-button, .dialog-pane .toggle-button {
+    -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; -fx-text-fill: -ink; -fx-padding: 9 15; -fx-cursor: hand;
+}
+.mushaf-sheet .button:hover, .mushaf-sheet .menu-button:hover, .mushaf-sheet .toggle-button:hover, .dialog-pane .button:hover, .dialog-pane .menu-button:hover, .dialog-pane .toggle-button:hover { -fx-background-color: -line, -panel; }
+.mushaf-sheet .toggle-button:selected, .dialog-pane .toggle-button:selected { -fx-background-color: -selected; -fx-text-fill: white; }
+.mushaf-sheet .button:focus-visible, .mushaf-sheet .menu-button:focus-visible, .mushaf-sheet .toggle-button:focus-visible, .dialog-pane .button:focus-visible, .dialog-pane .menu-button:focus-visible, .dialog-pane .toggle-button:focus-visible { -fx-border-color: -fx-focus-color; -fx-border-width: 2; -fx-border-radius: 8; -fx-padding: 7 13; }
+.button.gold, .mushaf-sheet .button.gold, .button.primary, .mushaf-sheet .button.primary, .dialog-pane .button.primary, .player-bar .button.gold { -fx-background-color: #ffcb5e; -fx-text-fill: #12291a; -fx-background-insets: 0; -fx-background-radius: 8; -fx-font-weight: bold; }
+.button.gold:hover, .mushaf-sheet .button.gold:hover, .button.primary:hover, .mushaf-sheet .button.primary:hover, .dialog-pane .button.primary:hover, .player-bar .button.gold:hover { -fx-background-color: #ffd985; }
+.player-bar .button.gold:focus-visible { -fx-border-color: white; -fx-border-width: 2; -fx-border-radius: 8; -fx-padding: 9 16; }
+.mushaf-sheet .text-field, .mushaf-sheet .text-area, .mushaf-sheet .combo-box, .dialog-pane .text-field, .dialog-pane .combo-box { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; -fx-background-radius: 8, 7; }
+.mushaf-sheet .text-field:focused, .mushaf-sheet .text-area:focused, .mushaf-sheet .combo-box:focused, .dialog-pane .text-field:focused, .dialog-pane .combo-box:focused { -fx-background-color: -fx-focus-color, -paper; -fx-background-insets: 0, 2; }
+.mushaf-sheet .text-area .content, .mushaf-sheet .text-area .scroll-pane, .mushaf-sheet .text-area .viewport { -fx-background-color: transparent; }
+.mushaf-sheet .combo-box > .list-cell { -fx-background-color: transparent; }
+.dialog-pane { -fx-background-color: -paper; }
+.mushaf-sheet .list-view { -fx-border-width: 1 0 0 0; -fx-background-color: transparent; -fx-padding: 0; }
+.mushaf-sheet .list-cell { -fx-background-color: transparent; }
+.mushaf-sheet .list-cell:filled:hover { -fx-background-color: -panel; }
+.mushaf-sheet .list-cell .label { -fx-text-fill: inherit; }
+.mushaf-sheet .scroll-pane, .mushaf-sheet .scroll-pane > .viewport { -fx-background-color: transparent; }
+.combo-box-popup .list-view { -fx-background-color: -line, -paper; -fx-background-insets: 0, 1; }
+.combo-box-popup .list-cell { -fx-text-fill: -ink; -fx-background-color: -paper; -fx-padding: 8 12; }
+.combo-box-popup .list-cell:filled:hover, .combo-box-popup .list-cell:filled:selected { -fx-background-color: -panel; }
+.scroll-bar { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar:vertical { -fx-pref-width: 11; }
+.scroll-bar .track, .scroll-bar .track-background { -fx-background-color: transparent; }
+.scroll-bar .thumb { -fx-background-color: #6f9479; -fx-background-insets: 2; -fx-background-radius: 5; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: null; -fx-padding: 0; }
+.progress-bar { -fx-pref-height: 8; }
+.progress-bar > .track { -fx-background-color: -panel; -fx-background-insets: 0; -fx-background-radius: 4; }
+.progress-bar > .bar { -fx-background-color: -leaf; -fx-background-insets: 0; -fx-background-radius: 4; -fx-padding: 4; }
+
+/* Recitations */
+/* The width follows the list, so a long name is shortened instead of scrolling sideways. */
+.mushaf-sheet #reciter-list .list-cell { -fx-pref-width: 1; -fx-padding: 14 8; -fx-font-size: 15px; -fx-border-color: transparent transparent -line transparent; }
+.mushaf-sheet #reciter-list .list-cell:empty { -fx-border-color: transparent; }
+.mushaf-sheet #reciter-list .list-cell:filled:selected { -fx-background-color: #184d2b; -fx-text-fill: #f2f8f1; }
+.mushaf-sheet .button.surah-square { -fx-padding: 0; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 6, 5; }
+.mushaf-sheet .button.surah-square.ready { -fx-background-color: #246b38; -fx-background-insets: 0; -fx-text-fill: white; }
+.mushaf-sheet .button.surah-square.ready:hover { -fx-background-color: #2f8344; }
+.mushaf-sheet .button.surah-square.waiting, .mushaf-sheet .button.surah-square.stopped { -fx-background-color: -leaf, -paper; -fx-background-insets: 0, 2; }
+.mushaf-sheet .button.surah-square.failed { -fx-background-color: -red, -paper; -fx-background-insets: 0, 2; }
+
+/* Adhkar */
+.dhikr-text { -fx-font-family: "Amiri Quran"; }
+.adhkar-words { -fx-font-family: "Amiri Quran"; -fx-font-size: 18px; }
+.mushaf-sheet .adhkar-list .list-cell { -fx-padding: 0 10; -fx-text-fill: -ink; -fx-border-color: transparent transparent -line transparent; }
+.mushaf-sheet .adhkar-list .list-cell:empty { -fx-border-color: transparent; }
+.mushaf-sheet .adhkar-list .list-cell .label { -fx-text-fill: -ink; }
+.mushaf-sheet .adhkar-list .list-cell:filled:selected { -fx-background-color: -mark; }
+.mushaf-sheet .adhkar-list .list-cell:filled:selected .label { -fx-text-fill: -mark-ink; }
+.adhkar-progress { -fx-font-size: 23px; }
+.mushaf-sheet .button.bead-counter, .bead-counter { -fx-background-color: transparent; -fx-padding: 4; -fx-cursor: hand; }
+.bead-counter:focus-visible { -fx-background-color: transparent; -fx-border-color: -fx-focus-color; -fx-border-radius: 96; -fx-border-width: 2; }
+.bead-string { -fx-fill: transparent; -fx-stroke: -line; }
+.bead { -fx-stroke-width: 1; }
+.bead.left { -fx-fill: -paper; -fx-stroke: -muted; }
+.bead.done { -fx-fill: #ffcb5e; -fx-stroke: #b07c12; }
+.bead-centre { -fx-background-color: #184d2b; -fx-background-radius: 61; }
+.bead-counter:hover .bead-centre { -fx-background-color: #226539; }
+.bead-counter:armed .bead-centre { -fx-background-color: #0f3a1f; }
+.bead-counter .label { -fx-text-fill: white; -fx-font-size: 15px; }
+.bead-counter .bead-count { -fx-text-fill: #ffcb5e; -fx-font-size: 36px; -fx-font-weight: bold; }
+
+/* My library */
+.mushaf-sheet .saved-list .list-cell { -fx-padding: 12 6; -fx-border-color: transparent transparent -line transparent; }
+.mushaf-sheet .saved-list .list-cell:empty { -fx-border-color: transparent; }
+.mushaf-sheet .saved-list .list-cell:filled:selected { -fx-background-color: -panel; }
+.mushaf-sheet .saved-list .list-cell .label { -fx-text-fill: -ink; }
+.mushaf-sheet .saved-list .list-cell .muted { -fx-text-fill: -muted; }
+.mushaf-sheet .saved-list .list-cell .page-label { -fx-text-fill: -leaf; }
+.saved-verse { -fx-font-family: "Amiri Quran"; -fx-font-size: 21px; }
+
+/* Settings */
+#text-preview { -fx-background-color: -panel; -fx-background-radius: 8; -fx-padding: 6 12; }
+
+/* Kufi lettering for names, titles and the main actions; running text keeps the system's type.
+   The font has one weight, and its letters need a little more size than the system's. */
+.mushaf-brand, .mushaf-header .toggle-button, .mushaf-header .toggle-button:selected, .page-heading, .page-label, .section-title, .adhkar-progress,
+.plate .plate-title, .mushaf-index .surah-name, .player-bar .now-title, .player-bar .button.gold, .mushaf-sheet .button.gold, .page-choice .toggle-button,
+.bead-counter .bead-count, .row-title, .dialog-pane .header-panel .label {
+    -fx-font-family: "Reader Kufi", "Segoe UI"; -fx-font-weight: normal;
+}
+.mushaf-brand { -fx-font-size: 24px; }
+.mushaf-header .toggle-button { -fx-font-size: 17px; }
+.page-heading { -fx-font-size: 26px; }
+.page-label { -fx-font-size: 18px; }
+.section-title { -fx-font-size: 21px; }
+.adhkar-progress { -fx-font-size: 26px; }
+.plate .plate-title { -fx-font-size: 28px; }
+.mushaf-index .surah-name { -fx-font-size: 16px; }
+/* The width follows the list, so a long name never pushes the number of ayahs out of sight. */
+.mushaf-index .list-cell { -fx-pref-width: 1; -fx-padding: 0 8; }
+.player-bar .now-title { -fx-font-size: 18px; }
+.player-bar .button.gold { -fx-font-size: 19px; }
+.mushaf-sheet .button.gold, .page-choice .toggle-button, .row-title { -fx-font-size: 17px; }
+.bead-counter .bead-count { -fx-font-size: 40px; }
+.dialog-pane .header-panel .label { -fx-font-size: 21px; }
+/* Arabic Kufi letters are lower than Latin ones of the same size. */
+.mushaf-header:dir(rtl) .toggle-button { -fx-font-size: 20px; -fx-padding: 7 13; }
+.mushaf-index:dir(rtl) .surah-name { -fx-font-size: 21px; }
+.mushaf-sheet .page-label:dir(rtl), .mushaf-sheet .row-title:dir(rtl) { -fx-font-size: 20px; }
+.player-bar .now-title:dir(rtl) { -fx-font-size: 20px; }
+.player-bar .button.gold:dir(rtl) { -fx-font-size: 22px; -fx-padding: 9 18; }
+.mushaf-sheet .button.gold:dir(rtl), .page-choice .toggle-button:dir(rtl) { -fx-font-size: 19px; }

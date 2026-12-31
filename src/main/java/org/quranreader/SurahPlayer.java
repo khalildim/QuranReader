@@ -20,6 +20,7 @@ public final class SurahPlayer implements AutoCloseable {
     private AudioPlayback active;
     private Path file;
     private Timings timings=Timings.EMPTY;
+    private java.util.Map<Integer,Timing> ranges=java.util.Map.of();
     private boolean ready,closed;
     private double speed=1,lastSample=-1,rangeStart,rangeEnd;
     private int repeat=1,remaining=1,selectedAyah=1;
@@ -33,6 +34,7 @@ public final class SurahPlayer implements AutoCloseable {
     public ReadOnlyIntegerProperty ayahProperty(){return ayah.getReadOnlyProperty();}
     public ReadOnlyStringProperty errorProperty(){return error.getReadOnlyProperty();}
     public Timings timings(){return timings;}
+    public java.util.Optional<Timing> range(int ayah){return java.util.Optional.ofNullable(ranges.get(ayah));}
     public Coverage coverage(){return heard;}
     public Scope scope(){return scope;}
     public int repeatCount(){return repeat;}
@@ -42,7 +44,7 @@ public final class SurahPlayer implements AutoCloseable {
     }
     public void load(Path path,Timings timestamps,double resume,double knownDuration) {
         release();
-        file=path;timings=timestamps;scope=Scope.SURAH;selectedAyah=1;
+        file=path;timings=timestamps;ranges=timestamps.ranges();scope=Scope.SURAH;selectedAyah=1;
         position.set(Double.isFinite(resume)?Math.max(0,resume):0);
         duration.set(Double.isFinite(knownDuration)?Math.max(0,knownDuration):0);
         ayah.set(0);error.set("");remaining=repeat;heard.drain();
@@ -121,7 +123,7 @@ public final class SurahPlayer implements AutoCloseable {
     }
     public boolean repeat(Scope newScope,int count,int selected) {
         if(count!=0&&count!=1&&count!=2)throw new IllegalArgumentException("Invalid repeat count");
-        if(newScope==Scope.AYAH&&timings.range(selected).isEmpty())return false;
+        if(newScope==Scope.AYAH&&range(selected).isEmpty())return false;
         scope=newScope;repeat=count;remaining=count;selectedAyah=selected;
         if(ready) {
             configureRange();
@@ -130,7 +132,7 @@ public final class SurahPlayer implements AutoCloseable {
         return true;
     }
     public void jumpToAyah(int number) {
-        timings.range(number).ifPresent(range -> {
+        range(number).ifPresent(range -> {
             selectedAyah=number;remaining=repeat;
             if(ready&&scope==Scope.AYAH)configureRange();
             seek(range.startMs()/1000d);
@@ -139,7 +141,7 @@ public final class SurahPlayer implements AutoCloseable {
     private void configureRange() {
         rangeStart=0;rangeEnd=duration.get();
         if(scope==Scope.AYAH) {
-            var range=timings.range(selectedAyah);
+            var range=range(selectedAyah);
             if(range.isPresent()) {
                 rangeStart=range.get().startMs()/1000d;
                 rangeEnd=Math.min(duration.get(),range.get().endMs()/1000d);

@@ -64,6 +64,7 @@ public final class ReciterPicker extends VBox {
     public void status(String text){status.setText(text);}
     /** Starts each visit from the current reciter rather than an old search. */
     public void open(){search.clear();filter();list.scrollTo(selected);search.requestFocus();}
+    public void focusSearch(){search.requestFocus();search.selectAll();}
     private void filter() {
         String query=I18n.normalize(search.getText());boolean local=downloaded.isSelected();
         shown.setPredicate(r->(!local||counts.containsKey(r.code()))

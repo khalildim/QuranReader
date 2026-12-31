@@ -14,7 +14,7 @@ import org.quranreader.SurahPlayer;
 import org.quranreader.data.QuranText;
 import org.quranreader.model.Download;
 
-public final class ReaderPane extends BorderPane {
+public final class ReaderPane extends BorderPane implements ReaderView {
     public interface Actions {
         void download(); void previous(); void next();
         void reading(int surah,int ayah); void bookmark(int surah,int ayah); void markRead(int surah);
@@ -200,7 +200,7 @@ public final class ReaderPane extends BorderPane {
     private StringConverter<String> keys(){return new StringConverter<>(){public String toString(String k){return k==null?"":i18n.text(k);}public String fromString(String s){return s;}};}
     private int currentAyah(){return player.ayahProperty().get()>0?player.ayahProperty().get():selected;}
     private void jump(int number){
-        if(player.timings().range(number).isEmpty()){
+        if(player.range(number).isEmpty()){
             actions.notice(player.stateProperty().get()==SurahPlayer.State.EMPTY?"downloadToPlay":"untimed");return;
         }
         selectAyah(number);player.jumpToAyah(number);player.play();

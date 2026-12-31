@@ -6,7 +6,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import org.quranreader.data.*;
 
-public final class DuasPane extends ScrollPane implements AutoCloseable {
+public final class DuasPane extends ScrollPane implements AdhkarPages {
     private final I18n i18n;
     private final DuaController controller;
     private final ListView<DuaLibrary.Entry> list=new ListView<>();
@@ -155,13 +155,15 @@ public final class DuasPane extends ScrollPane implements AutoCloseable {
                     +"\n\n"+source.text()+"\n\n"+source.note(i18n.arabic())+"\n\n"+String.join("\n",source.sourceUrls())
                     +"\n\n"+i18n.text("duaSelectionSource",source.number())+"\n"+controller.library().sunnah().selectionUrl()));
     }
-    private void viewSource(Adhkar.Dhikr dhikr) {
+    private void viewSource(Adhkar.Dhikr dhikr){viewSource(getScene(),i18n,dhikr);}
+    static void viewSource(javafx.scene.Scene owner,I18n i18n,Adhkar.Dhikr dhikr) {
         boolean arabic=i18n.arabic();
-        sourceDialog(dhikr.reference(arabic)+"\n"+dhikr.grade(arabic)+"\n\n"+dhikr.text()+"\n\n"
+        sourceDialog(owner,i18n,dhikr.reference(arabic)+"\n"+dhikr.grade(arabic)+"\n\n"+dhikr.text()+"\n\n"
                 +(dhikr.note(arabic).isBlank()?"":dhikr.note(arabic)+"\n\n")+dhikr.sourceUrl());
     }
-    private void sourceDialog(String text) {
-        var dialog=new Dialog<Void>();dialog.setTitle(i18n.text("duaSource"));decorate(dialog);dialog.setResizable(true);
+    private void sourceDialog(String text){sourceDialog(getScene(),i18n,text);}
+    private static void sourceDialog(javafx.scene.Scene owner,I18n i18n,String text) {
+        var dialog=new Dialog<Void>();dialog.setTitle(i18n.text("duaSource"));LayoutSupport.theme(dialog,owner);dialog.setHeaderText(null);dialog.setResizable(true);
         var details=new TextArea(text);
         details.setId("dua-source-details");details.setEditable(false);details.setWrapText(true);details.setPrefRowCount(16);
         dialog.getDialogPane().setContent(details);dialog.getDialogPane().setPrefWidth(650);
