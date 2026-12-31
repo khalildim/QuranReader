@@ -26,16 +26,32 @@ public final class DuaController implements AutoCloseable {
     private final Supplier<I18n> language;
     private final BooleanSupplier dark,mushaf;
     private final StringProperty status=new SimpleStringProperty("");
+    private final IntegerProperty counted=new SimpleIntegerProperty();
+    private Object sessions;
     private boolean closed,started,paused,duaNext;
     public DuaController(DuaLibrary library,Adhkar adhkar,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark) {
         this(library,adhkar,popup,timer,language,dark,()->false);
     }
     public DuaController(DuaLibrary library,Adhkar adhkar,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark,BooleanSupplier mushaf) {
         this.library=library;this.adhkar=adhkar;this.popup=popup;this.timer=timer;this.language=language;this.dark=dark;this.mushaf=mushaf;
+        sessions=adhkar.sessions();
     }
     public DuaLibrary library(){return library;}
     public Adhkar adhkar(){return adhkar;}
     public ReadOnlyStringProperty statusProperty(){return status;}
+    /** Changes whenever counts change away from the page that shows them: on a reminder, or when a new day begins. */
+    public ReadOnlyIntegerProperty countedProperty(){return counted;}
+    /** Called regularly, so that an open page starts afresh with the day. */
+    public void checkDay() {
+        var now=adhkar.sessions();if(closed||now.equals(sessions))return;
+        sessions=now;counted.set(counted.get()+1);
+    }
+    /** A reminder on which the reader stopped, or which they clicked, counts as one recitation. */
+    private void read(Adhkar.Dhikr dhikr) {
+        if(closed||adhkar.isRead(dhikr))return;
+        try {adhkar.recite(dhikr);} catch(RuntimeException e){saveFailed();return;}
+        counted.set(counted.get()+1);if(adhkar.isRead(dhikr))progressed();
+    }
     public void start(){if(!started&&!closed){started=true;reschedule();}}
     public void changed(){if(closed)return;paused=false;status.set("");popup.hide();reschedule();}
     private void reschedule() {
@@ -89,7 +105,7 @@ public final class DuaController implements AutoCloseable {
     }
     private DuaPopup.Content content(I18n i18n,String title,String text,String source,int seconds) {
         return new DuaPopup.Content(title,text,source,i18n.text("duaDismiss"),dark.getAsBoolean(),i18n.arabic(),seconds,
-                mushaf.getAsBoolean()?new DuaPopup.Hints(i18n.text("popupHeld"),i18n.text("popupCounting")):null);
+                mushaf.getAsBoolean()?new DuaPopup.Hints(i18n.text("popupHeld"),i18n.text("popupCounting"),""):null);
     }
     private void show(Adhkar.Dhikr dhikr) {
         var i18n=language.get();boolean arabic=i18n.arabic();
@@ -97,7 +113,9 @@ public final class DuaController implements AutoCloseable {
                 +(dhikr.count()>1?" · "+i18n.text("adhkarRepeat",dhikr.count()):"");
         // Long adhkar stay long enough to be read, about two words a second.
         int seconds=Math.max(library.state().displaySeconds(),Math.min(120,dhikr.text().split("\\s+").length/2+5));
-        popup.show(content(i18n,title,dhikr.text(),dhikr.grade(arabic)+" · "+dhikr.reference(arabic),seconds));
+        var content=content(i18n,title,dhikr.text(),dhikr.grade(arabic)+" · "+dhikr.reference(arabic),seconds);
+        if(content.hints()!=null&&!adhkar.isRead(dhikr))content=content.counted(i18n.text("popupRead",Math.min(dhikr.count(),adhkar.count(dhikr)+1),dhikr.count()));
+        popup.show(content,()->read(dhikr));
     }
     public String source(DuaLibrary.Entry entry,I18n i18n) {
         var hadith=library.sunnah().source(entry);

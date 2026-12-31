@@ -35,6 +35,7 @@ public final class MushafPage extends StackPane {
     private Set<Integer> bookmarks=Set.of();
     private int selected=1,reciting;
     private double fontSize;
+    private QuranFont fontFace=QuranFont.DEFAULT;
     private long revealGeneration,anchoredGeneration=-1;
     private int anchoredAyah=1;
     private boolean scrollbarGesture;
@@ -113,10 +114,10 @@ public final class MushafPage extends StackPane {
             double wide=width>0?width:getWidth()>0?getWidth():prefWidth(-1);
             if(wide!=measuredWidth||fontSize!=measuredSize){heights.clear();measuredWidth=wide;measuredSize=fontSize;}
             var known=heights.get(part);if(known!=null)return known;
-            section.show(part,fontSize);double height=super.computePrefHeight(wide);heights.put(part,height);return height;
+            section.show(part,fontSize,fontFace);double height=super.computePrefHeight(wide);heights.put(part,height);return height;
         }
         @Override protected void layoutChildren() {
-            if(!isEmpty()&&getItem()!=null){section.show(getItem(),fontSize);mark();section.applyCss();}
+            if(!isEmpty()&&getItem()!=null){section.show(getItem(),fontSize,fontFace);mark();section.applyCss();}
             super.layoutChildren();
         }
         private boolean ready(){return !isEmpty()&&getItem()!=null&&section.part()==getItem();}
@@ -137,6 +138,7 @@ public final class MushafPage extends StackPane {
     public void reciting(int ayah){reciting=ayah;cells.forEach(Cell::mark);}
     public void bookmarks(Set<Integer> value){bookmarks=value;cells.forEach(Cell::mark);}
     public void fontSize(double value){if(value==fontSize)return;fontSize=value;list.refresh();layoutChanged();}
+    public void fontFace(QuranFont value){if(value==fontFace)return;fontFace=value;heights.clear();list.refresh();layoutChanged();}
     public int selected(){return selected;}
     @Override public void requestFocus(){list.requestFocus();}
 

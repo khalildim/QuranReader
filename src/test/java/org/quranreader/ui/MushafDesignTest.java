@@ -6,6 +6,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.*;
@@ -62,6 +63,8 @@ class MushafDesignTest {
             });
             assertShown(page.get(),255);
             fx(()->page.get().fontSize(44));assertShown(page.get(),255);
+            fx(()->page.get().fontFace(QuranFont.SCHEHERAZADE));assertShown(page.get(),255);
+            fx(()->page.get().fontFace(QuranFont.HAFS));assertShown(page.get(),255);
             fx(()->stage.get().setWidth(420));assertShown(page.get(),255);
             fx(()->page.get().select(1));assertShown(page.get(),1);
             fx(()->page.get().select(286));assertShown(page.get(),286);
@@ -111,7 +114,10 @@ class MushafDesignTest {
     }
     /** Laid out in a scene of its own; positions are counted from the right, as in the app. */
     private static MushafSection laidOut(int surah,double width) {
-        var section=new MushafSection();section.show(MushafSection.split(quran.surah(surah)).getFirst(),30);
+        return laidOut(surah,width,QuranFont.DEFAULT);
+    }
+    private static MushafSection laidOut(int surah,double width,QuranFont face) {
+        var section=new MushafSection();section.show(MushafSection.split(quran.surah(surah)).getFirst(),30,face);
         var root=new StackPane(section);new Scene(root,width,4000);root.applyCss();root.layout();return section;
     }
     private static List<javafx.scene.shape.Rectangle> boxes(MushafSection section) {
@@ -119,10 +125,10 @@ class MushafDesignTest {
     }
     @Test void theHighlightCoversEveryLetterOfTheAyah() throws Exception {
         fx(()->{
-            for(int surah:new int[]{2,67})for(double width:new double[]{420,560,777}) {
+            for(var face:QuranFont.values())for(int surah:new int[]{2,67})for(double width:new double[]{420,560,777}) {
                 var part=MushafSection.split(quran.surah(surah)).getFirst();
                 for(int ayah=part.first();ayah<=Math.min(part.last(),8);ayah++) {
-                    var section=laidOut(surah,width);section.state(ayah,0,Set.of());var boxes=boxes(section);assertFalse(boxes.isEmpty());
+                    var section=laidOut(surah,width,face);section.state(ayah,0,Set.of());var boxes=boxes(section);assertFalse(boxes.isEmpty());
                     String wanted=section.lookupAll(".mushaf-text").stream().map(n->((Text)n).getText()).toList().get(ayah-part.first());
                     // Leave only this ayah's ink.
                     section.lookupAll(".mushaf-text").forEach(n->n.setOpacity(((Text)n).getText().equals(wanted)?1:0));
@@ -196,6 +202,16 @@ class MushafDesignTest {
                     assertEquals(text.getLayoutBounds().getMaxX(),right,5,surah.name(true));
                 }
             } catch(java.io.IOException|java.awt.FontFormatException e){throw new AssertionError(e);}
+        });
+    }
+    @Test void theBasmalaIsAsLargeAsTheQuranText() throws Exception {
+        fx(()->{
+            var section=new MushafSection();section.show(MushafSection.split(quran.surah(2)).getFirst(),30,QuranFont.DEFAULT);
+            var root=new StackPane(section);root.getStyleClass().add("mushaf-list");var scene=new Scene(root,600,4000);
+            scene.getStylesheets().addAll(getClass().getResource("/org/quranreader/app.css").toExternalForm(),getClass().getResource("/org/quranreader/mushaf.css").toExternalForm());
+            root.applyCss();root.layout();
+            var basmala=(Label)section.lookup(".mushaf-basmala");
+            assertEquals(30,basmala.getFont().getSize());assertEquals(QuranFont.DEFAULT.family(),basmala.getFont().getFamily());
         });
     }
 }

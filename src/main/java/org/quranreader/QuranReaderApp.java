@@ -101,6 +101,7 @@ public final class QuranReaderApp extends Application {
             try(var font= getClass().getResourceAsStream("/fonts/AmiriQuran-Regular.ttf")){
                 if(font==null||Font.loadFont(font,32)==null)throw new IOException("Quran font could not be loaded.");
             }
+            for(var face:QuranFont.CHOICES)face.font(32);
             // Only for titles, which fall back to the system's type without it.
             try(var font=getClass().getResourceAsStream("/fonts/ReaderKufi.ttf")){if(font!=null)Font.loadFont(font,20);}
             i18n=new I18n(store.getPreference("language","ar"));
@@ -109,7 +110,8 @@ public final class QuranReaderApp extends Application {
             updates=new UpdateController(store,paths,io);
             try {
                 var duaLibrary=new DuaLibrary(store,quran);
-                var popup=new DesktopDuaPopup(failure->fx(()->{if(duas!=null)duas.failed();}));
+                var popup=new DesktopDuaPopup(failure->fx(()->{if(duas!=null)duas.failed();}),
+                        ()->!Platform.getPreferences().isReducedMotion(),this::fx);
                 adhkarWrites=new SnapshotWriter(snapshot->store.setPreference(Adhkar.KEY,snapshot),
                         failure->{failure.printStackTrace();fx(()->{if(duas!=null)duas.saveFailed();});});
                 duas=new DuaController(duaLibrary,new Adhkar(store,quran,adhkarWrites),popup,DuaController.timer(),()->i18n,this::isDark,this::isMushaf);
@@ -162,7 +164,7 @@ public final class QuranReaderApp extends Application {
             refreshCatalogue();
             updates.start();
             if(duas!=null)duas.start();
-            autosave=new Timeline(new KeyFrame(Duration.seconds(5),e -> savePosition()));
+            autosave=new Timeline(new KeyFrame(Duration.seconds(5),e -> {savePosition();if(duas!=null)duas.checkDay();}));
             autosave.setCycleCount(Timeline.INDEFINITE);autosave.play();
         } catch(Exception e) {
             e.printStackTrace();
@@ -191,6 +193,7 @@ public final class QuranReaderApp extends Application {
         reciterChoice.setTooltip(new Tooltip(i18n.text("reciterOptions")));
         suggestions=new SuggestionsPane(i18n,feedback);
         if(isMushaf())buildMushaf();else buildClassic();
+        applyQuranFont();
         page.addListener((o,old,value) -> {if(value.equals("history")||value.equals("bookmarks")){savePosition();refreshHistory();}});
         Scene scene=stage.getScene();
         if(scene==null){scene=new Scene(root,1260,900);stage.setScene(scene);scene.addEventFilter(KeyEvent.KEY_PRESSED,this::shortcut);}else scene.setRoot(root);
@@ -202,6 +205,10 @@ public final class QuranReaderApp extends Application {
         if(page.get().equals("read"))Platform.runLater(reader::focusText);
     }
     private String stylesheet(String name){return Objects.requireNonNull(getClass().getResource("/org/quranreader/"+name)).toExternalForm();}
+    private QuranFont quranFont(){return QuranFont.fromId(store.getPreference("quranFont",QuranFont.DEFAULT.id()));}
+    private void applyQuranFont() {
+        reader.fontFace(quranFont());
+    }
 
     private void buildClassic() {
         Label brand=new Label(i18n.text("app"));brand.getStyleClass().add("brand");
@@ -352,6 +359,7 @@ public final class QuranReaderApp extends Application {
         var pane=new TafsirPane(i18n,tafsir,quran.surah(surah),ayah,numberPreference("fontSize",32,22,48),value -> {
             reader.selectAyah(value);store.reading(surah,value,false);
         },url -> getHostServices().showDocument(url));
+        pane.fontFace(quranFont(),numberPreference("fontSize",32,22,48));
         LayoutSupport.window(stage.getScene(),i18n,i18n.text("tafsirTitle"),pane,850,760).showAndWait();
     }
 
@@ -485,6 +493,25 @@ public final class QuranReaderApp extends Application {
         });
         // A drag passes through many sizes; only the final one is worth writing to disk.
         font.valueChangingProperty().addListener((o,old,changing) -> {if(!changing)saveFont.run();});
+        var face=new ComboBox<QuranFont>();face.setId("quran-font");face.getItems().setAll(QuranFont.CHOICES);
+        face.setMaxWidth(Double.MAX_VALUE);face.setValue(quranFont());face.setAccessibleText(i18n.text("quranFont"));
+        face.setConverter(new javafx.util.StringConverter<>() {
+            public String toString(QuranFont value){return value==null?"":i18n.text("quranFont."+value.id());}
+            public QuranFont fromString(String value){return QuranFont.fromId(value);}
+        });
+        Label preview=new Label(quran.surah(42).verses().get(5).text());preview.setId("text-preview");
+        preview.setWrapText(true);preview.setMinWidth(0);preview.setMaxWidth(Double.MAX_VALUE);
+        preview.setNodeOrientation(NodeOrientation.LEFT_TO_RIGHT);preview.setAlignment(Pos.CENTER_RIGHT);
+        preview.setTextAlignment(javafx.scene.text.TextAlignment.RIGHT);
+        Runnable previewFont=()->preview.setStyle(face.getValue().css()+"-fx-font-size: "+Math.rint(font.getValue())+"px;");
+        font.valueProperty().addListener((o,old,value)->previewFont.run());previewFont.run();
+        face.setOnAction(e->{
+            if(face.getValue()==null)return;
+            store.setPreference("quranFont",face.getValue().id());applyQuranFont();previewFont.run();
+        });
+        var faceTitle=label("quranFont");var faceHelp=wrapped("quranFontHelp");
+        // A list with a single entry is not a choice.
+        for(var node:List.of(faceTitle,face,faceHelp))LayoutSupport.shown(node,QuranFont.CHOICES.size()>1);
         Button folder=button("openFolder",() -> getHostServices().showDocument(paths.audio().toUri().toString()));
         Label storage=new Label(paths.audio().toString());storage.setWrapText(true);storage.getStyleClass().add("muted");
         Label credits=new Label(i18n.text("creditsText"));credits.setWrapText(true);
@@ -493,10 +520,15 @@ public final class QuranReaderApp extends Application {
         Label tafsirCredit=new Label(i18n.text("tafsirTitle")+"\n"+i18n.text("tafsirAttribution",TafsirText.VERSION));tafsirCredit.setWrapText(true);
         Hyperlink tafsirSource=new Hyperlink(i18n.text("tafsirTerms"));tafsirSource.setOnAction(e -> getHostServices().showDocument(TafsirText.TERMS));
         Button license=button("fontLicense",() -> {
-            try(var amiri=getClass().getResourceAsStream("/licenses/Amiri-OFL.txt");var kufi=getClass().getResourceAsStream("/licenses/ReemKufi-OFL.txt")){
+            try {
                 var utf8=java.nio.charset.StandardCharsets.UTF_8;
-                var area=new TextArea("Amiri Quran\n\n"+new String(Objects.requireNonNull(amiri).readAllBytes(),utf8)
-                        +"\n\nReem Kufi (bundled in a modified version named Reader Kufi)\n\n"+new String(Objects.requireNonNull(kufi).readAllBytes(),utf8));
+                var notices=new StringBuilder();
+                for(String file:List.of("KFGQPC-Hafs.txt","Scheherazade-OFL.txt","Surah-Names.txt","Amiri-OFL.txt","ReemKufi-OFL.txt")) {
+                    try(var in=Objects.requireNonNull(getClass().getResourceAsStream("/licenses/"+file))) {
+                        notices.append(file).append("\n\n").append(new String(in.readAllBytes(),utf8)).append("\n\n");
+                    }
+                }
+                var area=new TextArea(notices.toString());
                 area.setEditable(false);area.setWrapText(true);
                 LayoutSupport.window(stage.getScene(),i18n,i18n.text("fontLicense"),area,650,520).showAndWait();
             }catch(IOException e){message("loadError");}
@@ -508,17 +540,14 @@ public final class QuranReaderApp extends Application {
             });
         });
         if(isMushaf()){
-            Label preview=new Label(quran.surah(1).verses().getFirst().text());preview.setId("text-preview");
-            preview.setMaxWidth(Double.MAX_VALUE);preview.setAlignment(Pos.CENTER);preview.setMinHeight(130);
-            preview.styleProperty().bind(font.valueProperty().map(size -> "-fx-font-family: 'Amiri Quran'; -fx-font-size: "+Math.rint(size.doubleValue())+"px;"));
-            var reading=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),label("fontSize"),preview,font,next,
+            var reading=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),faceTitle,face,faceHelp,preview,label("fontSize"),font,next,
                     new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),
                     new Separator(),label("shortcuts"),wrapped("shortcutsHelp"));
             var about=new VBox(14,updatesPane,new Separator(),label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,
                     new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
             return new SettingsPage(i18n,reading,about);
         }
-        VBox box=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),updatesPane,new Separator(),label("quality"),qualityChoice(),wrapped("qualityNote"),new Separator(),label("fontSize"),font,next,new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),new Separator(),label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
+        VBox box=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),updatesPane,new Separator(),label("quality"),qualityChoice(),wrapped("qualityNote"),new Separator(),faceTitle,face,faceHelp,preview,label("fontSize"),font,next,new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),new Separator(),label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
                 label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
         box.setPadding(new Insets(18));box.setMaxWidth(850);
         ScrollPane scroll=LayoutSupport.scrollForm(box);scroll.setId("settings-pane");return scroll;

@@ -19,7 +19,9 @@ class DuaControllerTest {
     }
     private static final class Popup implements DuaPopup {
         List<Content> shown=new ArrayList<>();boolean closed,hovered,showing;int hidden;
-        public void show(Content content){shown.add(content);}
+        Runnable read;
+        public void show(Content content){shown.add(content);read=null;}
+        public void show(Content content,Runnable read){show(content);this.read=read;}
         public void hide(){hidden++;}
         public void close(){closed=true;}
         public boolean isHovered(){return hovered;}
@@ -101,6 +103,25 @@ class DuaControllerTest {
             popup.hovered=false;popup.showing=false;timer.fire();
             assertEquals(2,popup.shown.size());assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());
             controller.close();
+        }
+    }
+    @Test void readingAReminderCountsAndSurvivesReopening() throws Exception {
+        var file=temp.resolve("read.db");
+        try(var store=new Store(file)) {
+            var adhkar=AdhkarTest.at(store,"08:00");var popup=new Popup();
+            var controller=new DuaController(new DuaLibrary(store,new QuranText()),adhkar,popup,new Timer(),()->new I18n("en"),()->false,()->true);
+            var entries=adhkar.entries(Adhkar.Period.MORNING);var once=entries.stream().filter(d->d.count()==1).findFirst().orElseThrow();
+            var thrice=entries.stream().filter(d->d.count()==3).findFirst().orElseThrow();
+            controller.preview(once);assertEquals("Counted: 1 of 1. Click to close.",popup.shown.getLast().hints().read());
+            assertFalse(adhkar.isRead(once));popup.read.run();assertTrue(adhkar.isRead(once));assertEquals(1,controller.countedProperty().get());
+            controller.preview(thrice);popup.read.run();assertEquals(1,adhkar.count(thrice));assertFalse(adhkar.isRead(thrice));
+            controller.preview(once);popup.read.run();assertEquals(2,controller.countedProperty().get(),"Already complete");
+            controller.close();
+        }
+        try(var store=new Store(file)) {
+            var adhkar=AdhkarTest.at(store,"20:00");var entries=adhkar.entries(Adhkar.Period.MORNING);
+            assertEquals(1,adhkar.readCount(Adhkar.Period.MORNING));
+            assertEquals(1,adhkar.count(entries.stream().filter(d->d.count()==3).findFirst().orElseThrow()));
         }
     }
 }

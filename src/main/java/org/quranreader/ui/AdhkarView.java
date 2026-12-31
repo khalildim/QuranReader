@@ -18,6 +18,7 @@ final class AdhkarView extends VBox {
     private final Label progress=new Label(),problem=new Label();
     private final VBox cards=new VBox(10);
     private final ComboBox<Integer> from,to;
+    private final java.util.List<Runnable> counters=new java.util.ArrayList<>();
     private boolean updating;
     static String title(Adhkar.Period period) {
         return switch(period){case MORNING->"adhkarMorning";case EVENING->"adhkarEvening";case DAY->"adhkarDay";};
@@ -47,7 +48,9 @@ final class AdhkarView extends VBox {
         // Fixed minimums at every level: preferred-size minimums would measure each text again per nesting level.
         setMinSize(0,0);cards.setMinSize(0,0);show();
     }
-    private void show(){cards.getChildren().setAll(adhkar.entries(period).stream().map(this::card).toList());refreshProgress();}
+    /** Shows counts that changed on a reminder or with the day. */
+    void update(){counters.forEach(Runnable::run);refreshProgress();}
+    private void show(){counters.clear();cards.getChildren().setAll(adhkar.entries(period).stream().map(this::card).toList());refreshProgress();}
     private VBox card(Adhkar.Dhikr dhikr) {
         var passage=new PassageView(false);boolean arabic=i18n.arabic();
         String note=dhikr.note(arabic);
@@ -63,7 +66,7 @@ final class AdhkarView extends VBox {
             counter.setDisable(read);card.getStyleClass().remove("read");if(read)card.getStyleClass().add("read");
         };
         counter.setOnAction(e->run(()->{adhkar.recite(dhikr);refresh.run();refreshProgress();if(adhkar.isRead(dhikr))controller.progressed();}));
-        refresh.run();return card;
+        counters.add(refresh);refresh.run();return card;
     }
     private void refreshProgress(){progress.setText(i18n.text("adhkarProgress",adhkar.readCount(period),adhkar.entries(period).size()));}
     private void apply(boolean timed) {

@@ -183,8 +183,8 @@
 .mushaf-sheet .button.surah-square.failed { -fx-background-color: -red, -paper; -fx-background-insets: 0, 2; }
 
 /* Adhkar */
-.dhikr-text { -fx-font-family: "Amiri Quran"; }
-.adhkar-words { -fx-font-family: "Amiri Quran"; -fx-font-size: 18px; }
+.dhikr-text { -fx-font-family: "Scheherazade New"; }
+.adhkar-words { -fx-font-family: "Scheherazade New"; -fx-font-size: 18px; }
 .mushaf-sheet .adhkar-list .list-cell { -fx-padding: 0 10; -fx-text-fill: -ink; -fx-border-color: transparent transparent -line transparent; }
 .mushaf-sheet .adhkar-list .list-cell:empty { -fx-border-color: transparent; }
 .mushaf-sheet .adhkar-list .list-cell .label { -fx-text-fill: -ink; }
@@ -210,7 +210,7 @@
 .mushaf-sheet .saved-list .list-cell .label { -fx-text-fill: -ink; }
 .mushaf-sheet .saved-list .list-cell .muted { -fx-text-fill: -muted; }
 .mushaf-sheet .saved-list .list-cell .page-label { -fx-text-fill: -leaf; }
-.saved-verse { -fx-font-family: "Amiri Quran"; -fx-font-size: 21px; }
+.saved-verse { -fx-font-family: "Scheherazade New"; -fx-font-size: 21px; }
 
 /* Settings */
 #text-preview { -fx-background-color: -panel; -fx-background-radius: 8; -fx-padding: 6 12; }

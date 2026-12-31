@@ -214,7 +214,7 @@ public final class MushafReader implements ReaderView {
     }
     @Override public void show(QuranText.Surah value,String reciter,int readingAyah) {
         if(!value.equals(surah))page.showFirstPage();
-        surah=value;title.setText(i18n.text("surahTitle",value.name(i18n.arabic())));
+        surah=value;SurahHeading.show(title,value,i18n);
         bookmarks=actions.bookmarks(value.number());syncingRepeat=true;
         scope.setValue(player.scope()==SurahPlayer.Scope.AYAH?"oneAyah":"wholeSurah");
         repeat.setValue(player.repeatCount()==0?"forever":player.repeatCount()==2?"twice":"once");
@@ -228,6 +228,7 @@ public final class MushafReader implements ReaderView {
     @Override public void fontSize(double value) {
         text.fontSize(value);
     }
+    @Override public void fontFace(QuranFont value){text.fontFace(value);}
     @Override public void highlight() {
         reciting=player.ayahProperty().get();text.reciting(reciting);
         if(follow.isSelected()&&reciting>0&&reciting!=selected){selected=reciting;text.select(reciting);showAyah();}

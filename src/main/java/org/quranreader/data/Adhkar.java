@@ -92,7 +92,19 @@ public final class Adhkar {
     public Settings settings(){return settings;}
     public void settings(Settings value) {
         if(!value.valid())throw new IllegalArgumentException("Invalid adhkar times");
-        save(value,shown,read);
+        // Starting later than now would lead back to yesterday's session; what was counted today moves along.
+        var old=new HashMap<String,Dhikr>();entries.values().forEach(list->list.forEach(d->old.put(key(d),d)));
+        var before=this.settings;var nextShown=new TreeSet<>(shown);var nextRead=new TreeSet<>(read);var next=new HashMap<>(counts);
+        this.settings=value;
+        try {
+            old.forEach((from,dhikr)->{
+                String to=key(dhikr);if(to.compareTo(from)>=0)return;
+                if(shown.contains(from))nextShown.add(to);else nextShown.remove(to);
+                if(read.contains(from))nextRead.add(to);else nextRead.remove(to);
+                if(counts.containsKey(from))next.put(to,counts.get(from));else next.remove(to);
+            });
+        } finally {this.settings=before;}
+        save(value,nextShown,nextRead,next);
     }
     /** Whether daily dhikr take turns with the personal duas. */
     public boolean daily(){return daily;}
@@ -139,6 +151,8 @@ public final class Adhkar {
         if(!settings.timed())return OptionalLong.empty();
         return TIMED.stream().mapToLong(p->java.time.Duration.between(now(),began(p).plusDays(1)).toSeconds()+1).min();
     }
+    /** Identifies the current day of every period; counts start afresh when it changes. */
+    public List<LocalDate> sessions(){return Arrays.stream(Period.values()).map(p->began(p).toLocalDate()).toList();}
     private String key(Dhikr dhikr){return began(dhikr.period()).toLocalDate()+"/"+dhikr.id();}
     public boolean isRead(Dhikr dhikr){return read.contains(key(dhikr));}
     public int count(Dhikr dhikr){return isRead(dhikr)?dhikr.count():counts.getOrDefault(key(dhikr),0);}

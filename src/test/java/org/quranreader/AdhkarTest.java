@@ -133,4 +133,13 @@ class AdhkarTest {
             controller.close();
         }
     }
+    @Test void startingLaterThanNowKeepsWhatWasCountedToday() throws Exception {
+        try(var store=new Store(temp.resolve("later.db"))) {
+            var adhkar=at(store,"08:00");var first=adhkar.entries(Adhkar.Period.MORNING).stream().filter(d->d.count()==3).findFirst().orElseThrow();
+            adhkar.recite(first);var before=adhkar.sessions();
+            adhkar.settings(new Adhkar.Settings(true,9*60,11*60,930,1260));
+            assertNotEquals(before,adhkar.sessions());assertEquals(1,adhkar.count(first));
+            assertEquals(1,at(store,"09:30").count(first),"The new start time is still the same day");
+        }
+    }
 }

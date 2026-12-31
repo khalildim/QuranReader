@@ -17,7 +17,7 @@ final class MushafPopupPanel extends JPanel {
     private final Color paper,ink,muted,rest,leaf;
     private final JLabel hint;
     private final JComponent line;
-    private boolean held;
+    private boolean held,read;
     private double left=1;
     private int seconds;
 
@@ -27,7 +27,7 @@ final class MushafPopupPanel extends JPanel {
             return stream==null?null:Font.createFont(Font.TRUETYPE_FONT,stream);
         } catch(IOException|FontFormatException e){e.printStackTrace();return null;}
     }
-    private static synchronized Font quran(){if(quran==null)quran=load("AmiriQuran-Regular.ttf");return quran;}
+    private static synchronized Font quran(){if(quran==null)quran=load("ScheherazadeNew-Regular.ttf");return quran;}
     private static synchronized Font kufi(){if(kufi==null)kufi=load("ReaderKufi.ttf");return kufi;}
     static Font type(String text,float size) {
         var font=quran();return font!=null&&font.canDisplayUpTo(text)<0?font.deriveFont(size):new Font("Segoe UI",Font.PLAIN,Math.round(size*.85f));
@@ -54,7 +54,7 @@ final class MushafPopupPanel extends JPanel {
         plate.setOpaque(false);plate.add(title);
 
         var text=words(content.text(),type(content.text(),content.text().length()>220?22f:26f),ink,"dua-reminder-text",inner-16);
-        text.setBorder(new EmptyBorder(8,8,4,8));text.setSize(inner,Short.MAX_VALUE);
+        text.setBorder(new EmptyBorder(4,8,4,8));text.setSize(inner,Short.MAX_VALUE);closeLines(text,inner-16);
         var source=words(content.source(),new Font("Segoe UI",Font.PLAIN,13),muted,"dua-reminder-source",inner-16);
         source.setComponentOrientation(direction);source.setBorder(new EmptyBorder(4,8,10,8));source.setSize(inner,Short.MAX_VALUE);
         source.setPreferredSize(new Dimension(inner,source.getPreferredSize().height));
@@ -75,6 +75,8 @@ final class MushafPopupPanel extends JPanel {
 
         var scroll=new JScrollPane(text);scroll.setName("dua-reminder-scroll");scroll.setBorder(null);scroll.setFocusable(false);
         scroll.setBackground(paper);scroll.getViewport().setBackground(paper);
+        // Marks reach into the neighbouring line, so scrolling repaints the text instead of moving strips of it.
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         var bar=scroll.getVerticalScrollBar();bar.setUI(new SlimBar(Color.decode("#6e9a7d"),paper));bar.setPreferredSize(new Dimension(12,0));bar.setBorder(null);bar.setUnitIncrement(24);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         // The policy is fixed once measured: a bar shown as needed narrows the text and can appear and disappear in turn.
@@ -112,6 +114,50 @@ final class MushafPopupPanel extends JPanel {
         pane.getStyledDocument().setParagraphAttributes(0,pane.getStyledDocument().getLength(),centre,false);
         return pane;
     }
+    /**
+     * Quran type leaves room for the tallest marks on every line, which pulls a short reminder apart. The lines come
+     * as close as the marks of this text allow, and never closer than is comfortable to read.
+     */
+    private static void closeLines(JTextPane pane,int width) {
+        var font=pane.getFont();if(font.getFamily().equals("Segoe UI")||pane.getText().isBlank())return;
+        var metrics=pane.getFontMetrics(font);int natural=metrics.getHeight();
+        var shape=new LineShape(font,width);double needed=shape.distance(pane.getText())+2;
+        double line=Math.clamp(needed,font.getSize2D()*1.5,natural);
+        var spacing=new SimpleAttributeSet();StyleConstants.setLineSpacing(spacing,(float)(line/natural-1));
+        pane.getStyledDocument().setParagraphAttributes(0,pane.getStyledDocument().getLength(),spacing,false);
+        // The last line is shortened as well; give back what its own letters use.
+        int bottom=(int)Math.ceil(Math.max(0,shape.below-(metrics.getDescent()-(natural-line))));
+        pane.setBorder(new EmptyBorder(4,8,6+bottom,8));
+    }
+    /** Finds how far apart the lines of a text must be for their letters and marks not to touch. */
+    private static final class LineShape {
+        private static final int BASE=120,HEIGHT=220;
+        private final Font font;
+        private final int width;
+        /** How far the last line reaches below its baseline. */
+        double below;
+        LineShape(Font font,int width){this.font=font;this.width=width;}
+        double distance(String value) {
+            var context=new java.awt.font.FontRenderContext(null,true,false);int[] above=null;double needed=0;
+            for(String paragraph:value.split("\\R")) {
+                if(paragraph.isBlank())continue;
+                var styled=new java.text.AttributedString(paragraph);styled.addAttribute(java.awt.font.TextAttribute.FONT,font);
+                var breaker=new java.awt.font.LineBreakMeasurer(styled.getIterator(),context);
+                while(breaker.getPosition()<paragraph.length()) {
+                    var line=breaker.nextLayout(width);
+                    var image=new java.awt.image.BufferedImage(width,HEIGHT,java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
+                    var g=smooth(image.createGraphics());line.draw(g,(width-line.getVisibleAdvance())/2,BASE);g.dispose();
+                    int[] top=new int[width],low=new int[width];java.util.Arrays.fill(top,HEIGHT);java.util.Arrays.fill(low,-HEIGHT);below=0;
+                    byte[] ink=((java.awt.image.DataBufferByte)image.getRaster().getDataBuffer()).getData();
+                    for(int x=0;x<width;x++)for(int y=0;y<HEIGHT;y++)if((ink[y*width+x]&255)>60){top[x]=Math.min(top[x],y-BASE);low[x]=y-BASE;below=Math.max(below,y-BASE);}
+                    if(above!=null)for(int x=0;x<width;x++)for(int near=Math.max(0,x-2);near<=Math.min(width-1,x+2);near++)
+                        if(above[x]>-HEIGHT&&top[near]<HEIGHT)needed=Math.max(needed,above[x]-top[near]+1);
+                    above=low;
+                }
+            }
+            return needed;
+        }
+    }
     /** Swing measures some joined Arabic letters too narrow and then cuts the line, so the line is shaped before it is placed. */
     private static JLabel label(String value,Color color,Font font,ComponentOrientation direction) {
         var label=new JLabel(){
@@ -147,9 +193,11 @@ final class MushafPopupPanel extends JPanel {
             g.setColor(thumb);g.fillRoundRect(area.x+2,area.y+2,area.width-4,area.height-4,8,8);g.dispose();
         }
     }
+    /** The next message tells the reader that the reminder was counted. */
+    void read(){read=!content.hints().read().isEmpty();seconds=-1;}
     void state(boolean held,int seconds,double left) {
         if(this.held!=held||this.seconds!=seconds||hint.getText().isBlank()) {
-            hint.setText(held?content.hints().held():content.hints().counting().replace("{0}",Integer.toString(seconds)));
+            hint.setText(held?read?content.hints().read():content.hints().held():content.hints().counting().replace("{0}",Integer.toString(seconds)));
             hint.setForeground(held?leaf:ink);
         }
         this.held=held;this.seconds=seconds;this.left=left;line.repaint();

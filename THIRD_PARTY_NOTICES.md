@@ -67,6 +67,32 @@ Source URLs, wording decisions and the full reference table: `docs/DUAS.md`.
 
 ## Fonts
 
+**Uthmanic Hafs V22** (KFGQPC HAFS Uthmanic Script), copyright King Fahd
+Glorious Quran Printing Complex. Bundled unchanged, under its embedded
+free-use/copy/distribution licence; full terms: `licenses/KFGQPC-Hafs.txt`.
+Public source: https://quranfonts.com/fonts/QPC%20Hafs%20font/UthmanicHafs_V22.ttf
+Resource description: https://qul.tarteel.ai/resources/font/qpc-hafs-font
+SHA-256: `aa68bffce289b4c0ebac68e90502eb69e42356abcd1603cb2b8e99c2c723f145`
+
+**Scheherazade New 4.500**, copyright SIL Global, under the SIL Open Font
+License 1.1. The regular font is unchanged; full terms: `licenses/Scheherazade-OFL.txt`.
+Source: https://software.sil.org/downloads/r/scheherazade/ScheherazadeNew-4.500.zip
+SHA-256 of bundled TTF: `794bac8dc9e83d1d620bc471ea694f5f31d0965ce8006490a79dfc51a2d283b3`
+
+**Surah name font v2**, attributed to QUL / Tarteel and contributors, under
+CC BY 4.0 as listed at https://qul.tarteel.ai/resources/font/surah-name-font-v2.
+Bundled unchanged from the public QuranFonts distribution:
+https://quranfonts.com/fonts/Surah%20name%20font%20v2/surah-name-v2.ttf
+Attribution and licence links: `licenses/Surah-Names.txt`.
+SHA-256: `2d4678ef53ef76c361c32c13a9ad26317b8f8219089ab5822aafa6ed5d17502a`
+
+These files were retrieved on 31 December 2026. QuranFonts files are pinned
+independently; they are not claimed to be byte-identical to QUL's downloads.
+The two reading fonts render the existing Tanzil Unicode text. This is a
+responsive reading layout, not a reproduction of QPC page divisions or an
+adoption of QPC's separately encoded text. Surah glyphs never replace ayah text.
+See `docs/FONTS.md` for validation and limitations.
+
 Amiri Quran, copyright the Amiri Project Authors. SIL Open Font License 1.1.
 The complete notice is bundled as `licenses/Amiri-OFL.txt` and available in Settings.
 Source: https://github.com/google/fonts/tree/main/ofl/amiriquran

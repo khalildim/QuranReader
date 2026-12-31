@@ -39,9 +39,12 @@ public final class QuranVerseView extends Region {
     }
 
     public void verse(int ayah, String content, double fontSize) {
+        verse(ayah,content,fontSize,QuranFont.DEFAULT);
+    }
+    public void verse(int ayah,String content,double fontSize,QuranFont font) {
         number.setText(Integer.toString(ayah));
         text.setText(content);
-        text.setFont(Font.font("Amiri Quran", fontSize));
+        text.setFont(font.font(fontSize));
         requestLayout();
     }
 
