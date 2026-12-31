@@ -95,9 +95,10 @@
   const rules = $$(".listening dl div");
   once(".listening dl", () => rules.forEach(rule => rule.style.setProperty("--draw", 0)),
     () => animate(rules, { "--draw": [0, 1] }, { duration: .9, delay: stagger(.12), ease: [.16, 1, .3, 1] }));
+  // As in the app, the reminder comes from the right.
   const popup = $(".popup");
   once(".desk", () => { popup.style.opacity = 0; },
-    () => animate(popup, { opacity: [0, 1], y: [70, 0] }, { delay: .35, type: "spring", stiffness: 170, damping: 24 }));
+    () => animate(popup, { opacity: [0, 1], x: [160, 0] }, { delay: .35, duration: .6, ease: [.16, 1, .3, 1] }));
   // The two pages of the download mushaf open away from the fold.
   const sheets = $$(".sheet");
   if (matchMedia("(min-width: 48.01rem)").matches) {
