@@ -3,6 +3,8 @@ package org.quranreader.model;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
+import java.util.HashMap;
 
 public record Timings(List<Timing> entries, boolean complete) {
     public static final Timings EMPTY = new Timings(List.of(), false);
@@ -20,9 +22,17 @@ public record Timings(List<Timing> entries, boolean complete) {
         return time < timing.endMs() ? Math.max(0, timing.ayah()) : 0;
     }
     public Optional<Timing> range(int ayah) {
-        var matches = entries.stream().filter(t -> t.ayah() == ayah).toList();
-        if (matches.isEmpty()) return Optional.empty();
-        return Optional.of(new Timing(ayah, matches.getFirst().startMs(),
-                matches.stream().mapToLong(Timing::endMs).max().orElseThrow()));
+        Timing result=null;
+        for(var timing:entries)if(timing.ayah()==ayah)result=merge(result,timing);
+        return Optional.ofNullable(result);
+    }
+    /** Build once when loading audio; a repeated ayah can have several timing segments. */
+    public Map<Integer,Timing> ranges() {
+        var result=new HashMap<Integer,Timing>();
+        for(var timing:entries)result.merge(timing.ayah(),timing,Timings::merge);
+        return Map.copyOf(result);
+    }
+    private static Timing merge(Timing previous,Timing next) {
+        return previous==null?next:new Timing(next.ayah(),Math.min(previous.startMs(),next.startMs()),Math.max(previous.endMs(),next.endMs()));
     }
 }

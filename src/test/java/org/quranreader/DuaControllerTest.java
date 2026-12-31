@@ -18,11 +18,12 @@ class DuaControllerTest {
         void fire(){var action=task;task=null;if(action!=null)action.run();}
     }
     private static final class Popup implements DuaPopup {
-        List<Content> shown=new ArrayList<>();boolean closed,hovered;int hidden;
+        List<Content> shown=new ArrayList<>();boolean closed,hovered,showing;int hidden;
         public void show(Content content){shown.add(content);}
         public void hide(){hidden++;}
         public void close(){closed=true;}
         public boolean isHovered(){return hovered;}
+        public boolean isShowing(){return showing||hovered;}
     }
     @Test void disputedSourceAppearsInBothLanguagesAndEditsBecomePersonal() throws Exception {
         try(var store=new Store(temp.resolve("sources.db"))) {
@@ -84,6 +85,21 @@ class DuaControllerTest {
             timer.fire();timer.fire();assertEquals(1,popup.shown.size());assertEquals(previous,library.state().lastId());assertEquals(Duration.seconds(1),timer.delay);
             popup.hovered=false;timer.fire();assertEquals(2,popup.shown.size());
             assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());assertEquals(Duration.minutes(1),timer.delay);
+            controller.close();
+        }
+    }
+    @Test void leavingDoesNotAllowAnotherReminderToReplaceTheRemainingCountdown() throws Exception {
+        try(var store=new Store(temp.resolve("remaining.db"))) {
+            var library=new DuaLibrary(store,new QuranText());library.settings(true,1,20);
+            var timer=new Timer();var popup=new Popup();
+            var controller=new DuaController(library,AdhkarTest.at(store,"12:00"),popup,timer,()->new I18n("en"),()->false);
+            controller.start();timer.fire();String first=library.state().lastId();
+            popup.showing=true;popup.hovered=true;timer.fire();
+            popup.hovered=false;timer.fire();timer.fire();
+            assertEquals(1,popup.shown.size());assertEquals(first,library.state().lastId());
+            popup.hovered=true;timer.fire();assertEquals(1,popup.shown.size());
+            popup.hovered=false;popup.showing=false;timer.fire();
+            assertEquals(2,popup.shown.size());assertEquals(library.state().entries().get(1).text(),popup.shown.getLast().text());
             controller.close();
         }
     }

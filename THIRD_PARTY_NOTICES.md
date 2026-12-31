@@ -65,11 +65,19 @@ hadith encyclopedia on 14 December 2026. Attribution does not imply endorsement.
 Entry 49 has conflicting gradings and is explicitly labelled disputed.
 Source URLs, wording decisions and the full reference table: `docs/DUAS.md`.
 
-## Font
+## Fonts
 
 Amiri Quran, copyright the Amiri Project Authors. SIL Open Font License 1.1.
 The complete notice is bundled as `licenses/Amiri-OFL.txt` and available in Settings.
 Source: https://github.com/google/fonts/tree/main/ofl/amiriquran
+
+Reem Kufi, copyright the Reem Kufi Project Authors. SIL Open Font License 1.1.
+Used for titles as `fonts/ReaderKufi.ttf`, a modified version: fixed at the semi-bold
+weight (600), with wider spaces, with final letters
+joined to their dots, and renamed "Reader Kufi". It stays under the same licence. The complete notice is bundled as `licenses/ReemKufi-OFL.txt`.
+Source: https://github.com/google/fonts/tree/main/ofl/reemkufi
+SHA-256 of the original: `33ead1986cd48c138c4d906c9e5a6341877268461f97623409a2014de1cd4aa4`
+SHA-256 of the bundled version: `62f36127b87618cf13f1397ee26e0ca26f14e8cba0716fdbd91ea059344321d1`
 
 ## Recordings and timing data
 

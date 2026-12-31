@@ -11,6 +11,7 @@ public final class Icons {
     private static final Map<String,String> PATHS=Map.ofEntries(
             Map.entry("play","M8 5 L19 12 L8 19 Z"),
             Map.entry("pause","M7 5 H10 V19 H7 Z M14 5 H17 V19 H14 Z"),
+            Map.entry("theme","M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 5 A7 7 0 0 0 12 19 Z"),
             Map.entry("previousAyah","M15 5 L17 7 L12 12 L17 17 L15 19 L8 12 Z"),
             Map.entry("nextAyah","M9 5 L7 7 L12 12 L7 17 L9 19 L16 12 Z"),
             Map.entry("previous","M5 5 H7.5 V19 H5 Z M19 5 L9 12 L19 19 Z"),

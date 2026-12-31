@@ -9,7 +9,7 @@ import javafx.scene.layout.*;
 import org.quranreader.data.QuranText;
 import org.quranreader.model.*;
 
-public final class DownloadsPane extends BorderPane {
+public final class DownloadsPane extends BorderPane implements DownloadsView {
     public interface Actions {void download(int surah);void pause(int surah);void remove(int surah);void all();void pauseAll();}
     private static final Set<String> BUSY=Set.of("downloading","queued","verifying");
     private final ListView<QuranText.Surah> list=new ListView<>();

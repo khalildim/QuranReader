@@ -38,7 +38,7 @@ public final class Adhkar {
     /** Progress entries are "session date/dhikr id", so a new day starts afresh without a reset step. */
     private record Saved(int schema,Settings settings,Boolean withoutDaily,Set<String> shown,Set<String> read,Map<String,Integer> counts) {}
     private static final Gson JSON=new Gson();
-    private final Store store;
+    private final java.util.function.Consumer<String> persist;
     private final Clock clock;
     private final Map<Period,List<Dhikr>> entries=new EnumMap<>(Period.class);
     private final Map<String,Integer> counts=new HashMap<>();
@@ -47,8 +47,12 @@ public final class Adhkar {
     private Set<String> shown=Set.of(),read=Set.of();
 
     public Adhkar(Store store,QuranText quran){this(store,quran,Clock.systemDefaultZone());}
+    public Adhkar(Store store,QuranText quran,java.util.function.Consumer<String> persist){this(store,quran,Clock.systemDefaultZone(),persist);}
     public Adhkar(Store store,QuranText quran,Clock clock) {
-        this.store=store;this.clock=clock;
+        this(store,quran,clock,snapshot->store.setPreference(KEY,snapshot));
+    }
+    private Adhkar(Store store,QuranText quran,Clock clock,java.util.function.Consumer<String> persist) {
+        this.persist=persist;this.clock=clock;
         try(var stream=Adhkar.class.getResourceAsStream("/data/adhkar.json")) {
             if(stream==null)throw new IOException("Missing adhkar");
             var catalog=JSON.fromJson(new InputStreamReader(stream,StandardCharsets.UTF_8),Catalog.class);
@@ -166,7 +170,7 @@ public final class Adhkar {
         var next=new HashMap<>(progress);
         String oldest=now().toLocalDate().minusDays(1).toString();
         next.keySet().removeIf(key->key.compareTo(oldest)<0);
-        store.setPreference(KEY,JSON.toJson(new Saved(1,settings,!daily,shown,read,next)));
+        persist.accept(JSON.toJson(new Saved(1,settings,!daily,shown,read,next)));
         counts.clear();counts.putAll(next);
         this.settings=settings;this.shown=Set.copyOf(shown);this.read=Set.copyOf(read);
     }

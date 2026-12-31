@@ -24,11 +24,14 @@ public final class DuaController implements AutoCloseable {
     private final DuaPopup popup;
     private final Scheduler timer;
     private final Supplier<I18n> language;
-    private final BooleanSupplier dark;
+    private final BooleanSupplier dark,mushaf;
     private final StringProperty status=new SimpleStringProperty("");
     private boolean closed,started,paused,duaNext;
     public DuaController(DuaLibrary library,Adhkar adhkar,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark) {
-        this.library=library;this.adhkar=adhkar;this.popup=popup;this.timer=timer;this.language=language;this.dark=dark;
+        this(library,adhkar,popup,timer,language,dark,()->false);
+    }
+    public DuaController(DuaLibrary library,Adhkar adhkar,DuaPopup popup,Scheduler timer,Supplier<I18n> language,BooleanSupplier dark,BooleanSupplier mushaf) {
+        this.library=library;this.adhkar=adhkar;this.popup=popup;this.timer=timer;this.language=language;this.dark=dark;this.mushaf=mushaf;
     }
     public DuaLibrary library(){return library;}
     public Adhkar adhkar(){return adhkar;}
@@ -51,8 +54,9 @@ public final class DuaController implements AutoCloseable {
     private void tick() {
         if(closed||paused||!library.state().enabled())return;
         try {
-            // Do not replace a dua being read or advance past entries during a long hover.
-            if(popup.isHovered()){timer.schedule(Duration.seconds(1),this::tick);return;}
+            // Let the entire remaining display time finish, including after the pointer leaves.
+            // Queued desktop displays count too; no entry is consumed while waiting.
+            if(popup.isShowing()){timer.schedule(Duration.seconds(1),this::tick);return;}
             showDue();reschedule();
         }
         catch(RuntimeException e){failed();}
@@ -78,10 +82,14 @@ public final class DuaController implements AutoCloseable {
     /** Adhkar were read or restarted on their page, which changes what is still due. */
     public void progressed(){if(!closed&&!paused)reschedule();}
     public void preview(DuaLibrary.Entry entry){if(!closed)show(entry);}
+    public void preview(Adhkar.Dhikr dhikr){if(!closed)show(dhikr);}
     private void show(DuaLibrary.Entry entry) {
         var i18n=language.get();
-        popup.show(new DuaPopup.Content(i18n.text("duaReminder"),entry.text(),source(entry,i18n),i18n.text("duaDismiss"),
-                dark.getAsBoolean(),i18n.arabic(),library.state().displaySeconds()));
+        popup.show(content(i18n,i18n.text("duaReminder"),entry.text(),source(entry,i18n),library.state().displaySeconds()));
+    }
+    private DuaPopup.Content content(I18n i18n,String title,String text,String source,int seconds) {
+        return new DuaPopup.Content(title,text,source,i18n.text("duaDismiss"),dark.getAsBoolean(),i18n.arabic(),seconds,
+                mushaf.getAsBoolean()?new DuaPopup.Hints(i18n.text("popupHeld"),i18n.text("popupCounting")):null);
     }
     private void show(Adhkar.Dhikr dhikr) {
         var i18n=language.get();boolean arabic=i18n.arabic();
@@ -89,8 +97,7 @@ public final class DuaController implements AutoCloseable {
                 +(dhikr.count()>1?" · "+i18n.text("adhkarRepeat",dhikr.count()):"");
         // Long adhkar stay long enough to be read, about two words a second.
         int seconds=Math.max(library.state().displaySeconds(),Math.min(120,dhikr.text().split("\\s+").length/2+5));
-        popup.show(new DuaPopup.Content(title,dhikr.text(),dhikr.grade(arabic)+" · "+dhikr.reference(arabic),i18n.text("duaDismiss"),
-                dark.getAsBoolean(),arabic,seconds));
+        popup.show(content(i18n,title,dhikr.text(),dhikr.grade(arabic)+" · "+dhikr.reference(arabic),seconds));
     }
     public String source(DuaLibrary.Entry entry,I18n i18n) {
         var hadith=library.sunnah().source(entry);
@@ -104,5 +111,6 @@ public final class DuaController implements AutoCloseable {
                 i18n.text("duaPersonal")+(entry.reference().isBlank()?"":" · "+entry.reference());
     }
     public void failed(){if(closed)return;paused=true;timer.cancel();popup.hide();status.set("duaError");}
+    public void saveFailed(){if(closed)return;paused=true;timer.cancel();popup.hide();status.set("duaSaveError");}
     @Override public void close(){closed=true;timer.cancel();popup.close();}
 }
