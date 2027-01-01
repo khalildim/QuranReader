@@ -54,6 +54,11 @@ public final class QuranReaderApp extends Application {
     /** The list opened from the player bar of the mushaf design; the other one belongs to the recitations page. */
     private ReciterPicker quickReciters;
     private Button reciterChoice;
+    /** The small player at the edge of the screen; it outlives the pages when language or design change. */
+    private PlayerWidget widget;
+    private ReciterPicker widgetReciters;
+    private final BooleanProperty widgetShown=new SimpleBooleanProperty();
+    private final PauseTransition widgetSave=new PauseTransition(Duration.millis(500));
     private Dialog<Void> reciterDialog;
     private TextField surahSearch;
     private Slider fontSlider;
@@ -143,6 +148,7 @@ public final class QuranReaderApp extends Application {
             keepRunning.set(Boolean.parseBoolean(store.getPreference("keepRunning","false")));
             keepRunning.addListener((o,old,value) -> store.setPreference("keepRunning",value.toString()));
             loadStartup();
+            loadWidget();
             buildScene();
             var icon=getClass().getResource("/images/quran.png");if(icon!=null)stage.getIcons().add(new Image(icon.toExternalForm()));
             stage.setMinWidth(900);stage.setMinHeight(600);restoreWindow();
@@ -158,6 +164,7 @@ public final class QuranReaderApp extends Application {
                 catch(InterruptedException e){show.cancel(false);Thread.currentThread().interrupt();throw new CompletionException(e);}
                 catch(ExecutionException|TimeoutException e){show.cancel(false);throw new CompletionException(e);}
             }));
+            if(widgetShown.get())widget.show();
             if(!background)stage.show();
             surahs.scrollTo(Math.max(0,selectedSurah-3));
             prepareSelection(false);
@@ -200,7 +207,7 @@ public final class QuranReaderApp extends Application {
         var styles=new ArrayList<>(List.of(stylesheet("app.css")));if(isMushaf())styles.add(stylesheet("mushaf.css"));
         scene.getStylesheets().setAll(styles);
         stage.setTitle(i18n.text("app"));if(tray!=null)tray.tooltip(i18n.text("app"));applyTheme();syncing=false;
-        showReader();refreshHistory();refreshReciters();
+        widgetLook();showReader();refreshHistory();refreshReciters();
         // The page joins the window only once it is laid out.
         if(page.get().equals("read"))Platform.runLater(reader::focusText);
     }
@@ -294,6 +301,68 @@ public final class QuranReaderApp extends Application {
         // The list opens at the reciter in use rather than at its beginning.
         page.addListener((o,old,value) -> {if(value.equals("library"))Platform.runLater(reciters::open);});
         shell=new MushafShell(i18n,page,sidebar(),pages,mushaf.bar(),update,theme,language);root.setCenter(shell);
+    }
+
+    private void loadWidget() {
+        widget=new PlayerWidget(player,quran.surahs(),new PlayerWidget.Actions(){
+            public void toggle(){reader.togglePlayback();}
+            public void download(){enqueue(selectedSurah);}
+            public void surah(int number){if(number!=selectedSurah)selectSurah(number,playing());}
+        });
+        widget.restore(store.getPreference("widgetPlace",""));
+        widget.idleProperty().set(numberPreference("widgetIdle",.45,PlayerWidget.FAINTEST,1));
+        widget.foldedProperty().set(Boolean.parseBoolean(store.getPreference("widgetFolded","false")));
+        widgetShown.set(Boolean.parseBoolean(store.getPreference("widget","false")));
+        widgetShown.addListener((o,old,value) -> {
+            store.setPreference("widget",value.toString());
+            if(!value){widget.hide();return;}
+            widget.show();
+            // Turning it on must not take the keyboard away from the window in use.
+            if(stage.isShowing()&&!stage.isIconified())stage.requestFocus();
+        });
+        // Sliders and dragging pass through many values; only where they stop is worth writing to disk.
+        widgetSave.setOnFinished(e -> saveWidget());
+        for(var property:List.<javafx.beans.value.ObservableValue<?>>of(widget.rightProperty(),widget.heightProperty(),widget.idleProperty(),widget.foldedProperty()))
+            property.addListener((o,old,value) -> widgetSave.playFromStart());
+    }
+    private void saveWidget() {
+        widgetSave.stop();
+        try {
+            store.setPreference("widgetPlace",widget.place());store.setPreference("widgetIdle",Double.toString(widget.idleProperty().get()));
+            store.setPreference("widgetFolded",Boolean.toString(widget.foldedProperty().get()));
+        } catch(RuntimeException e){e.printStackTrace();}
+    }
+    private void widgetLook() {
+        widgetReciters=new ReciterPicker(i18n,this::recitationName,(chosen,localOnly) -> {
+            widget.closePicker();
+            if(localOnly||!chosen.equals(selectedRecitation))chooseRecitation(chosen,localOnly,playing());
+        },this::refreshCatalogue);
+        widgetReciters.status(i18n.text(connection));
+        var styles=new ArrayList<>(stage.getScene().getStylesheets());styles.add(stylesheet("widget.css"));
+        widget.look(i18n,styles,isMushaf(),isDark(),widgetReciters,number -> {
+            var d=selectedRecitation==null?null:downloads.get(selectedRecitation.code()+":"+number);return d!=null&&d.ready();
+        });
+    }
+    private boolean playing(){return player.stateProperty().get()==SurahPlayer.State.PLAYING;}
+    private VBox widgetSettings() {
+        var show=new CheckBox(i18n.text("widgetEnable"));show.setId("widget-enable");show.selectedProperty().bindBidirectional(widgetShown);
+        var clear=new Slider(0,Math.round((1-PlayerWidget.FAINTEST)*100),(1-widget.idleProperty().get())*100);clear.setId("widget-transparency");
+        clear.setBlockIncrement(5);clear.valueProperty().addListener((o,old,value) -> widget.idleProperty().set(1-value.doubleValue()/100));
+        var sides=new ToggleGroup();var row=new HBox(24);
+        for(boolean right:new boolean[]{true,false}) {
+            var side=new RadioButton(i18n.text(right?"widgetRight":"widgetLeft"));side.setId(right?"widget-right":"widget-left");side.setToggleGroup(sides);
+            side.setSelected(widget.rightProperty().get()==right);side.setOnAction(e -> widget.rightProperty().set(right));row.getChildren().add(side);
+        }
+        // Dragging the widget itself is shown here as well.
+        var right=(RadioButton)row.getChildren().getFirst();var left=(RadioButton)row.getChildren().getLast();
+        javafx.beans.value.ChangeListener<Boolean> follow=(o,old,value) -> (value?right:left).setSelected(true);
+        row.setUserData(follow);widget.rightProperty().addListener(new javafx.beans.value.WeakChangeListener<>(follow));
+        var level=new Slider(0,1,widget.heightProperty().get());level.setId("widget-height");level.setBlockIncrement(.05);
+        level.valueProperty().bindBidirectional(widget.heightProperty());
+        var details=new VBox(14,LayoutSupport.field(i18n.text("widgetTransparency"),clear),LayoutSupport.field(i18n.text("widgetSide"),row),
+                LayoutSupport.field(i18n.text("widgetHeight"),level));
+        details.disableProperty().bind(widgetShown.not());
+        return new VBox(14,label("widget"),show,details,wrapped("widgetHelp"));
     }
 
     private void switchLanguage() {
@@ -541,23 +610,24 @@ public final class QuranReaderApp extends Application {
         });
         if(isMushaf()){
             var reading=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),faceTitle,face,faceHelp,preview,label("fontSize"),font,next,
-                    new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),
+                    new Separator(),widgetSettings(),new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),
                     new Separator(),label("shortcuts"),wrapped("shortcutsHelp"));
             var about=new VBox(14,updatesPane,new Separator(),label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,
                     new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
             return new SettingsPage(i18n,reading,about);
         }
-        VBox box=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),updatesPane,new Separator(),label("quality"),qualityChoice(),wrapped("qualityNote"),new Separator(),faceTitle,face,faceHelp,preview,label("fontSize"),font,next,new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),new Separator(),label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
+        VBox box=new VBox(14,label("design"),designChoice(),wrapped("designHelp"),new Separator(),updatesPane,new Separator(),label("quality"),qualityChoice(),wrapped("qualityNote"),new Separator(),faceTitle,face,faceHelp,preview,label("fontSize"),font,next,new Separator(),widgetSettings(),new Separator(),label("windows"),startupChoice,runningChoice,wrapped(startup.supported()?"windowsHelp":"windowsUnpackaged"),new Separator(),label("shortcuts"),wrapped("shortcutsHelp"),new Separator(),
                 label("storage"),storage,folder,wrapped("privacy"),new Separator(),suggestions,new Separator(),label("credits"),credits,tanzil,mp3,license,tafsirCredit,tafsirSource);
         box.setPadding(new Insets(18));box.setMaxWidth(850);
         ScrollPane scroll=LayoutSupport.scrollForm(box);scroll.setId("settings-pane");return scroll;
     }
 
-    private void chooseRecitation(Recitation recitation,boolean localOnly){
+    private void chooseRecitation(Recitation recitation,boolean localOnly){chooseRecitation(recitation,localOnly,false);}
+    private void chooseRecitation(Recitation recitation,boolean localOnly,boolean autoplay){
         savePosition();selectedRecitation=recitation;store.setPreference("recitation",recitation.code());
         int number=localOnly?LocalRecitations.startingSurah(recitation.code(),selectedSurah,downloads.values(),store.history()):selectedSurah;
         library.recitation(recitation);refreshReciters();surahs.refresh();
-        selectSurah(number,false);
+        selectSurah(number,autoplay);
         // The mushaf design shows the chosen recitation beside the list, so there it stays on that page.
         if(localOnly&&!isMushaf())page.set("read");
     }
@@ -565,9 +635,10 @@ public final class QuranReaderApp extends Application {
         if(reciters==null)return;
         reciters.update(catalogue,downloads.values(),selectedRecitation);
         if(quickReciters!=null)quickReciters.update(catalogue,downloads.values(),selectedRecitation);
+        if(widgetReciters!=null)widgetReciters.update(catalogue,downloads.values(),selectedRecitation);
         reciterChoice.setText((selectedRecitation==null?i18n.text("reciterOptions"):recitationName(selectedRecitation))+"  ▾");
     }
-    private void connection(String key){connection=key;if(reciters!=null)reciters.status(i18n.text(key));if(quickReciters!=null)quickReciters.status(i18n.text(key));}
+    private void connection(String key){connection=key;if(reciters!=null)reciters.status(i18n.text(key));if(quickReciters!=null)quickReciters.status(i18n.text(key));if(widgetReciters!=null)widgetReciters.status(i18n.text(key));}
 
     private void shortcut(KeyEvent e){
         if(e.getCode()==KeyCode.SPACE&&!e.isShortcutDown()&&!e.isAltDown()){
@@ -648,7 +719,8 @@ public final class QuranReaderApp extends Application {
         start.setDisable(!startup.supported());start.setOnAction(e -> startWithWindows.set(start.isSelected()));
         var keep=new CheckMenuItem(i18n.text("trayKeep"));keep.setSelected(keepRunning.get());
         keep.setOnAction(e -> keepRunning.set(keep.isSelected()));
-        items.addAll(List.of(new SeparatorMenuItem(),start,keep,new SeparatorMenuItem(),menuItem("trayQuit",Platform::exit)));
+        var small=new CheckMenuItem(i18n.text("widget"));small.setSelected(widgetShown.get());small.setOnAction(e -> widgetShown.set(small.isSelected()));
+        items.addAll(List.of(new SeparatorMenuItem(),small,start,keep,new SeparatorMenuItem(),menuItem("trayQuit",Platform::exit)));
         return items;
     }
     private MenuItem menuItem(String key,Runnable action){var item=new MenuItem(i18n.text(key));item.setOnAction(e -> action.run());return item;}
@@ -751,8 +823,10 @@ public final class QuranReaderApp extends Application {
     }
     private void showDownload(){
         if(reader==null)return;
-        reader.download(selectedRecitation!=null&&selectedRecitation.surahs().contains(selectedSurah),
-                selectedRecitation==null?null:downloads.get(selectedRecitation.code()+":"+selectedSurah));
+        boolean available=selectedRecitation!=null&&selectedRecitation.surahs().contains(selectedSurah);
+        var download=selectedRecitation==null?null:downloads.get(selectedRecitation.code()+":"+selectedSurah);
+        reader.download(available,download);
+        widget.update(quran.surah(selectedSurah),selectedRecitation==null?i18n.text("reciterOptions"):recitationName(selectedRecitation),available,download);
     }
     private void enqueue(int number){
         if(selectedRecitation==null){message("selectReciter");return;}
@@ -823,7 +897,7 @@ public final class QuranReaderApp extends Application {
         if(saved!=null)saved.update(store.history(),store.readings(),store.bookmarks());
     }
     private boolean isDark(){return "dark".equals(store.getPreference("theme","light"));}
-    private void applyTheme(){root.getStyleClass().remove("dark");if(isDark())root.getStyleClass().add("dark");}
+    private void applyTheme(){root.getStyleClass().remove("dark");if(isDark())root.getStyleClass().add("dark");widget.dark(isDark());}
     private Button button(String key,Runnable action){Button b=new Button(i18n.text(key));b.setOnAction(e -> action.run());return b;}
     private Label label(String key){Label l=new Label(i18n.text(key));l.getStyleClass().add("section-title");return l;}
     private Label wrapped(String key){Label l=new Label(i18n.text(key));l.setWrapText(true);l.getStyleClass().add("muted");return l;}
@@ -852,6 +926,7 @@ public final class QuranReaderApp extends Application {
     @Override public void stop(){
         closing=true;
         if(tray!=null)tray.close();
+        if(widget!=null){saveWidget();widget.close();}
         if(duasPane!=null)duasPane.close();
         if(duas!=null)duas.close();
         if(autosave!=null)autosave.stop();
