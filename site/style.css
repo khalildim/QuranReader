@@ -216,6 +216,28 @@ dd { max-width: 34rem; margin-top: .3rem; color: var(--muted); }
 .controls .switch input:checked + span { background: #fff; color: var(--green-deep); }
 .controls .switch input:focus-visible + span { outline-color: var(--sun); }
 
+/* Player widget: a drawn screen on which the real one can be tried. It docks to the right in both languages. */
+.widget { max-width: var(--wide); margin-inline: auto; padding: clamp(5rem, 9vw, 8rem) var(--gutter); }
+.widget-text { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 5rem); align-items: end; }
+.widget-text p { max-width: 36rem; margin-top: 1rem; }
+.widget-text li { padding-block: .7rem; border-top: 1px solid var(--line); }
+.screen { position: relative; overflow: hidden; height: clamp(20rem, 34vw, 27rem); margin-top: 3rem; border: .6rem solid var(--ink); border-radius: 1rem; background: radial-gradient(40rem 26rem at 30% 20%, #cfe4d3, transparent 75%), #a9c9b1; }
+.paper { position: absolute; inset: 12% 30% 0 8%; display: grid; align-content: start; gap: 1.15rem; padding: clamp(1.5rem, 4vw, 3rem); border-radius: .5rem .5rem 0 0; background: #fff; box-shadow: 0 1rem 2.5rem -1rem rgb(15 58 31 / .45); }
+.paper i { height: .55rem; border-radius: 1rem; background: #dbe5dd; }
+.paper i:first-child { width: 42%; height: 1rem; margin-bottom: .5rem; background: #b4c8b9; }
+.paper i:nth-child(4) { width: 64%; margin-bottom: .9rem; }
+.paper i:last-child { width: 78%; }
+.dock { position: absolute; top: 14%; right: 0; display: flex; align-items: center; direction: ltr; width: min(24.5rem, 92%); transition: transform .5s var(--ease), opacity .25s; }
+.dock img { flex: 1; min-width: 0; }
+.tab { flex: none; display: grid; place-items: center; width: 1.75rem; height: 4.5rem; padding: 0; border: 2px solid var(--gold); border-inline-end: 0; border-radius: .8rem 0 0 .8rem; background: var(--green-deep); cursor: pointer; }
+.tab::before { content: ""; width: .6rem; height: .6rem; margin-inline-start: -.2rem; border: solid var(--gold); border-width: 2px 2px 0 0; rotate: 45deg; }
+.tab:hover { background: var(--green); }
+.tab:focus-visible { outline-color: var(--ink); outline-offset: 2px; }
+.dock.folded { transform: translateX(calc(100% - 1.75rem)); }
+.dock.folded .tab::before { margin-inline-start: .3rem; rotate: 225deg; }
+@media (hover: hover) { .dock:not(:hover, :focus-within) { opacity: .45; } }
+.screen-note { margin-top: 1rem; color: var(--muted); }
+
 /* Adhkar */
 .adhkar { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: clamp(2.5rem, 6vw, 6rem); align-items: center; padding: clamp(5rem, 9vw, 8rem) 0 clamp(6rem, 11vw, 10rem); padding-inline-start: max(var(--gutter), calc((100vw - var(--wide)) / 2 + var(--gutter))); background: var(--green); color: #fff; overflow: hidden; }
 .adhkar h2 { color: var(--gold); }
@@ -275,7 +297,7 @@ footer { padding: 2.5rem max(var(--gutter), calc((100vw - var(--wide)) / 2 + var
   .bar nav { display: none; }
   .lang { margin-inline-start: auto; }
   .window-text { grid-template-columns: 1fr; }
-  .adhkar, .listen-grid { grid-template-columns: 1fr; }
+  .adhkar, .listen-grid, .widget-text { grid-template-columns: 1fr; }
   .desk { margin-inline-start: clamp(1rem, 6vw, 3rem); }
   .questions { grid-template-columns: 1fr; }
 }
@@ -297,6 +319,7 @@ footer { padding: 2.5rem max(var(--gutter), calc((100vw - var(--wide)) / 2 + var
   .controls .switch { margin-inline-start: 0; }
   .verses { min-height: 15rem; }
   .popup { inset-inline-start: -.5rem; width: 88%; }
+  .paper { inset-inline: 8%; }
 }
 @media (max-width: 30rem) {
   .bar { gap: .9rem; }

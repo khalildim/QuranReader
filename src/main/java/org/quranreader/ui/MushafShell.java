@@ -50,7 +50,7 @@ public final class MushafShell extends StackPane {
         for(var tool:tools)if(tool instanceof Region region)region.setMinWidth(Region.USE_PREF_SIZE);
         var header=new HBox(18,brand,menu,extra);header.setAlignment(Pos.CENTER);header.getStyleClass().add("mushaf-header");
         var frame=new BorderPane(main,header,null,bar,null);frame.setMinSize(0,0);
-        var lattice=new Region();lattice.setMouseTransparent(true);lattice.setBackground(lattice());
+        var lattice=new Region();lattice.setMouseTransparent(true);lattice.setBackground(lattice(TILE,1));
         toast.setId("notice");toast.getStyleClass().add("toast");toast.setWrapText(true);toast.setMaxWidth(560);toast.setVisible(false);toast.setMouseTransparent(true);
         StackPane.setAlignment(toast,Pos.TOP_CENTER);StackPane.setMargin(toast,new Insets(64,20,0,20));
         fade.setOnFinished(e->toast.setVisible(false));
@@ -85,16 +85,17 @@ public final class MushafShell extends StackPane {
         panel.resizeRelocate(Math.clamp(spot.getMinX()-12,12,Math.max(12,getWidth()-width-12)),bottom-height,width,height);
     }
     public void say(String text){toast.setText(text);toast.setVisible(true);fade.playFromStart();}
-    /** A quiet eight-pointed star pattern, drawn once and repeated. */
-    private static Background lattice() {
+    /** A quiet eight-pointed star pattern, drawn once and repeated; both sizes are in pixels on the screen. */
+    static Background lattice(double size,double line) {
+        double scale=size/TILE;
         var star=new SVGPath();
         star.setContent("M44 8l10.5 25.5 25.5 10.5-25.5 10.5L44 80 33.5 54.500 8 44l25.500-10.500zM18.500 18.500h51v51h-51zM0 0l18.500 18.500M88 0L69.500 18.500M0 88l18.500-18.500M88 88L69.500 69.500");
-        star.setFill(null);star.setStroke(Color.web("#8fd19c",.17));star.setStrokeWidth(1);
+        star.setFill(null);star.setStroke(Color.web("#8fd19c",.17));star.setStrokeWidth(line/scale);
         var tile=new Pane(star);tile.setPrefSize(TILE,TILE);tile.resize(TILE,TILE);new Scene(tile,TILE,TILE,Color.TRANSPARENT);
         tile.setBackground(null);
-        var options=new SnapshotParameters();options.setFill(Color.TRANSPARENT);options.setTransform(Transform.scale(2,2));options.setViewport(new Rectangle2D(0,0,TILE*2,TILE*2));
+        var options=new SnapshotParameters();options.setFill(Color.TRANSPARENT);options.setTransform(Transform.scale(2*scale,2*scale));options.setViewport(new Rectangle2D(0,0,size*2,size*2));
         Image image=tile.snapshot(options,null);
         return new Background(new BackgroundImage(image,BackgroundRepeat.REPEAT,BackgroundRepeat.REPEAT,BackgroundPosition.DEFAULT,
-                new BackgroundSize(TILE,TILE,false,false,false,false)));
+                new BackgroundSize(size,size,false,false,false,false)));
     }
 }

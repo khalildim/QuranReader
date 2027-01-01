@@ -66,6 +66,14 @@ const player = document.querySelector(".player");
   player.querySelector(".controls").hidden = false;
 }
 
+// The player widget slides out of its drawn screen and back.
+const tab = document.querySelector(".tab");
+tab.addEventListener("click", () => {
+  const folded = tab.parentElement.classList.toggle("folded");
+  tab.setAttribute("aria-expanded", String(!folded));
+  tab.setAttribute("aria-label", folded ? tab.dataset.show : tab.dataset.hide);
+});
+
 if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.querySelector(".mobile-note").hidden = false;
 
 async function latestRelease() {
